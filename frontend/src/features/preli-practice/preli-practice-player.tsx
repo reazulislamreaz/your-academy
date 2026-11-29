@@ -129,7 +129,7 @@ export function PreliPracticePlayer({ setId, basePath = '/preli-practice' }: Pro
         });
         savePreliPracticeResult(result);
         clearPreliPracticeSession(setId);
-        router.push(`${takeBase}/${encodeURIComponent(setId)}/result`);
+        router.replace(`${takeBase}/${encodeURIComponent(setId)}/result`);
       } catch (err) {
         submittingRef.current = false;
         setSubmitting(false);

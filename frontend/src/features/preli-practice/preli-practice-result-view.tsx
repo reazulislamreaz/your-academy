@@ -23,7 +23,7 @@ export function PreliPracticeResultView({
   basePath = '/preli-practice',
   kindLabel = 'Preli Question Exam Practice',
   backHref,
-  backLabel = 'Back to Preli Sets',
+  backLabel = 'Take Another Exam',
   retakeHref: retakeHrefProp,
 }: Props) {
   const [showSheet, setShowSheet] = useState(true);
@@ -86,6 +86,22 @@ export function PreliPracticeResultView({
             </p>
           </div>
         </div>
+      </section>
+
+      <section
+        className="mt-4 flex flex-col gap-2.5 sm:mt-6 sm:flex-row sm:justify-center"
+        aria-label="Next steps"
+      >
+        <Link href={listHref} className="w-full sm:w-auto">
+          <Button variant="primary" className="h-11 w-full sm:h-10 sm:w-auto">
+            Take Another Exam
+          </Button>
+        </Link>
+        <Link href={retakeHref} className="w-full sm:w-auto">
+          <Button variant="outline" className="h-11 w-full sm:h-10 sm:w-auto">
+            Retake
+          </Button>
+        </Link>
       </section>
 
       <div className="mt-4 flex justify-center sm:mt-6">
