@@ -127,6 +127,18 @@ const STORAGE_ROWS: StorageRow[] = [
     duration: 'Set by Cloudflare, typically up to 30 minutes',
   },
   {
+    name: '_fbp',
+    kind: 'Cookie, set by Meta Pixel',
+    purpose: 'Measures how well our advertising works and which ads led to a visit or sign-up',
+    duration: 'Typically 90 days',
+  },
+  {
+    name: '_fbc',
+    kind: 'Cookie, set by Meta Pixel',
+    purpose: 'Records the ad click that brought you here, if you arrived from a Meta ad',
+    duration: 'Typically 90 days',
+  },
+  {
     name: 'ya-learner-color-scheme',
     kind: 'Local storage',
     purpose: 'Remembers your light or dark theme',
@@ -348,8 +360,9 @@ export default function PrivacyPolicyPage() {
               <li>comply with legal obligations.</li>
             </List>
             <p>
-              We do not sell or rent personal information, and we do not use it for advertising or
-              profiling.
+              We do not sell or rent personal information, and we do not use it for profiling. The
+              one advertising use is the Meta Pixel (by Meta Platforms), which we use only to
+              measure how well our advertising performs.
             </p>
           </Section>
 
@@ -436,6 +449,15 @@ export default function PrivacyPolicyPage() {
                 servers. See{' '}
                 <ExternalLink href="https://policies.google.com/privacy">
                   Google&rsquo;s Privacy Policy
+                </ExternalLink>
+                .
+              </li>
+              <li>
+                <Term>Meta Platforms, Inc. (Meta Pixel)</Term> measures how well our advertising
+                works. The Meta Pixel sends Meta page visits, sign-ups, checkouts and purchases,
+                along with your IP address and browser details. See{' '}
+                <ExternalLink href="https://www.facebook.com/privacy/policy/">
+                  Meta&rsquo;s Privacy Policy
                 </ExternalLink>
                 .
               </li>
