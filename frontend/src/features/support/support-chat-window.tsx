@@ -12,6 +12,7 @@ import {
   type SupportConversation,
   type SupportMessage,
 } from '@/lib/api/support';
+import { trackMetaEventOnce } from '@/lib/analytics/meta-pixel';
 import { ApiError } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 import {
@@ -245,6 +246,9 @@ export function SupportChatWindow({
 
     try {
       mergeMessage(await sendWithFallback({ body: text, clientMessageId }));
+      // Meta Pixel: a learner / guest reached support (delivered message; staff never count).
+      // Once per conversation per tab session — a chat is one contact, not one per message.
+      if (mode !== 'admin') trackMetaEventOnce(conversation.id, 'Contact');
     } catch (err) {
       setError(sendErrorText(err));
       setMessages((prev) => prev.filter((m) => m.clientMessageId !== clientMessageId));

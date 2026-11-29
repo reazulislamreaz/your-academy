@@ -16,6 +16,7 @@ import { AnswerVisibilityToggle } from '@/features/public-question-bank/answer-v
 import { useAnswerVisibility } from '@/features/public-question-bank/use-answer-visibility';
 import { getTopicSet, listTopicSetQuestions } from '@/lib/api/topic-questions';
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
+import { useMetaViewContent } from '@/lib/analytics/use-meta-view-content';
 import { cn } from '@/lib/utils';
 
 function explorerHref(
@@ -66,6 +67,13 @@ export function TopicSetView({ batchId, className, topicsBasePath = '/topic-cate
   });
 
   const items = list.data?.pages.flatMap((p) => p.data) ?? [];
+  // Meta Pixel: the set detail loaded (success path only — not while loading / on errors).
+  useMetaViewContent(setQry.data ? batchId : null, {
+    content_ids: [batchId],
+    content_type: 'product',
+    content_name: setQry.data?.title,
+    content_category: 'topic_question_set',
+  });
   const visibility = useAnswerVisibility();
   const individualMode = visibility.mode === 'hide-all';
 

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { MetaPixel } from '@/components/analytics/meta-pixel';
 import { Providers } from '@/components/providers';
 import { fontVariableClassName } from '@/lib/fonts';
 import './globals.css';
@@ -64,7 +65,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <a href="#main-content" className="skip-to-content">
           Skip to main content
         </a>
-        <Providers>{children}</Providers>
+        <Providers>
+          {children}
+          <MetaPixel />
+        </Providers>
       </body>
     </html>
   );

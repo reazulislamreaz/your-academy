@@ -1,6 +1,6 @@
 import { PackageDuration, PlanKey } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { SELLABLE_PACKAGE_DURATIONS } from '@your-academy/shared';
+import { META_PIXEL_ID_INPUT_RE, SELLABLE_PACKAGE_DURATIONS } from '@your-academy/shared';
 import {
   ArrayMaxSize,
   IsArray,
@@ -138,6 +138,14 @@ export class UpdateAccessSettingsDto {
   @Min(0)
   @Max(10_000)
   writtenFreeSetCount?: number;
+
+  /** Meta Pixel ID: 10–20 digits; "" (or null) turns tracking off. */
+  @IsOptional()
+  @IsString()
+  @Matches(META_PIXEL_ID_INPUT_RE, {
+    message: 'metaPixelId must be 10–20 digits, or empty to disable tracking',
+  })
+  metaPixelId?: string | null;
 }
 
 export class CheckoutDto {

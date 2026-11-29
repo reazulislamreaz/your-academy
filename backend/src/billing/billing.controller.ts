@@ -44,6 +44,7 @@ export class BillingController {
     const data: PublicAccessConfig = {
       paidSystemEnabled: s.paidSystemEnabled,
       paymentsConfigured: this.payments.isConfigured(),
+      metaPixelId: s.metaPixelId,
     };
     return createSuccessResponse(data, newRequestId());
   }

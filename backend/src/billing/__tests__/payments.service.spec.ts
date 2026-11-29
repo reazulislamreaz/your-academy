@@ -182,6 +182,8 @@ describe('PaymentsService (DEC-060)', () => {
 
       const res = await service.checkout('u1', 'pkg1');
       expect(res.gatewayUrl).toBe('https://sandbox.sslcommerz.com/pay/x');
+      // Server-priced details the web app reports to the Meta Pixel (InitiateCheckout).
+      expect(res).toMatchObject({ packageId: 'pkg1', amount: '499.00', currency: 'BDT' });
       const created = prisma.paymentOrder.create.mock.calls[0][0].data;
       expect(created.amount.toFixed(2)).toBe('499.00');
       expect(created.tranId).toMatch(/^YA[0-9A-F]{24}$/);

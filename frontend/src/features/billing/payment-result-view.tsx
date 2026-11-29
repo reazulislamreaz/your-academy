@@ -9,6 +9,7 @@ import type { PaymentOrderPublicStatus } from '@your-academy/shared';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/surface';
 import { meQueryKey } from '@/features/auth/use-auth';
+import { toMetaValue, trackMetaEventOnce, type MetaEventParams } from '@/lib/analytics/meta-pixel';
 import { getPaymentStatus } from '@/lib/api/billing';
 import { ApiError } from '@/lib/api/client';
 import { formatBdt, formatDate } from './format';
@@ -43,6 +44,30 @@ export function PaymentResultView({ page }: { page: 'success' | 'failed' | 'canc
       void qc.invalidateQueries({ queryKey: meQueryKey });
     }
   }, [qc, status.data?.status]);
+
+  // Meta Pixel: Purchase + Subscribe only when OUR API says the order is SUCCESS (validated by
+  // SSLCommerz + applied). Once per order, ever: keyed by tran_id in session + local storage, so
+  // refresh / back / re-render / a second tab never double-count.
+  const order = status.data;
+  useEffect(() => {
+    if (order?.status !== 'SUCCESS') return;
+    const params: MetaEventParams = {
+      value: toMetaValue(order.amount),
+      currency: order.currency || 'BDT',
+      content_ids: [order.packageId],
+      content_type: 'product',
+      content_name: order.packageName,
+      num_items: 1,
+    };
+    trackMetaEventOnce(order.tranId, 'Purchase', params, {
+      eventId: `purchase.${order.tranId}`,
+      persistent: true,
+    });
+    trackMetaEventOnce(order.tranId, 'Subscribe', params, {
+      eventId: `subscribe.${order.tranId}`,
+      persistent: true,
+    });
+  }, [order]);
 
   if (!tranId || (status.isError && status.error instanceof ApiError && status.error.status === 404)) {
     return (

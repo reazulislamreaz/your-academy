@@ -23,6 +23,7 @@ import {
   clearGuestResultLink,
   loadGuestResultLink,
 } from '@/features/guest-exams/guest-result-link';
+import { trackMetaEventOnce } from '@/lib/analytics/meta-pixel';
 import { ApiError, apiFetch } from '@/lib/api/client';
 import { claimTimedAttempt } from '@/lib/api/timed-attempts';
 import type { MeUser } from '@/lib/api/types';
@@ -78,6 +79,8 @@ function RegisterForm() {
         skipRefresh: true,
       });
       qc.setQueryData(meQueryKey, result.user);
+      // Meta Pixel: the account now exists (success path only), once per account. No PII.
+      trackMetaEventOnce(result.user.id, 'CompleteRegistration', { status: true }, { persistent: true });
       const guestLink = loadGuestResultLink();
       // Link the temporary guest score to the new account when present.
       if (guestLink?.attemptId) {

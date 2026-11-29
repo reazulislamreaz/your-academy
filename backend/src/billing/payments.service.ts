@@ -203,7 +203,13 @@ export class PaymentsService {
         HttpStatus.BAD_GATEWAY,
       );
     }
-    return { tranId, gatewayUrl: init.gatewayUrl };
+    return {
+      tranId,
+      gatewayUrl: init.gatewayUrl,
+      packageId: pkg.id,
+      amount: amount.toFixed(2),
+      currency: 'BDT',
+    };
   }
 
   // ─── Gateway callbacks (no session, no CSRF — trust comes from API validation) ────
@@ -506,6 +512,7 @@ export class PaymentsService {
     return {
       tranId: order.tranId,
       status: order.status,
+      packageId: order.packageId,
       packageName: order.packageName,
       amount: order.amount.toFixed(2),
       currency: order.currency,

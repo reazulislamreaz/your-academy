@@ -13,6 +13,8 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Surface } from '@/components/ui/surface';
 import { useMe } from '@/features/auth/use-auth';
 import { getAccessConfig, listPackages } from '@/lib/api/billing';
+import { toMetaValue } from '@/lib/analytics/meta-pixel';
+import { useMetaViewContent } from '@/lib/analytics/use-meta-view-content';
 import { ApiError } from '@/lib/api/client';
 import { formatBdt, formatDate } from './format';
 import { useCheckout } from './use-checkout';
@@ -29,6 +31,21 @@ export function PackagesView({
   const packages = useQuery({ queryKey: ['public-packages'], queryFn: listPackages });
   const checkout = useCheckout();
   const buying = checkout.buying;
+  // Meta Pixel: the pricing page with its packages loaded (not while loading / on errors).
+  const pkgs = packages.data ?? [];
+  const onlyPkg = pkgs.length === 1 ? pkgs[0] : undefined;
+  useMetaViewContent(pkgs.length ? pkgs.map((p) => p.id).join(',') : null, {
+    content_ids: pkgs.map((p) => p.id),
+    content_type: 'product',
+    content_category: 'subscription_package',
+    ...(onlyPkg
+      ? {
+          content_name: onlyPkg.name,
+          value: toMetaValue(onlyPkg.effectivePriceBdt),
+          currency: 'BDT',
+        }
+      : {}),
+  });
 
   const loggedIn = Boolean(me.data);
   const isAdmin = me.data?.role === 'ADMIN';

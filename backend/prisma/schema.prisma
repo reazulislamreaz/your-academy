@@ -698,6 +698,8 @@ model SiteSetting {
   paidSystemEnabled   Boolean  @default(false) @map("paid_system_enabled")
   preliFreeSetCount   Int      @default(10) @map("preli_free_set_count")
   writtenFreeSetCount Int      @default(10) @map("written_free_set_count")
+  /// Meta (Facebook) Pixel ID for the public site; null = tracking disabled. Admin-editable.
+  metaPixelId         String?  @map("meta_pixel_id") @db.VarChar(32)
   /// Plain id (no FK) so deleting a staff account never blocks on settings history.
   updatedById         String?  @map("updated_by_id") @db.Uuid
   updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)

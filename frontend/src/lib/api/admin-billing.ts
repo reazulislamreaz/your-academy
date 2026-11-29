@@ -25,7 +25,10 @@ export type PackageInput = {
 
 export type AccessSettingsPatch = Partial<
   Pick<SiteAccessSettings, 'paidSystemEnabled' | 'preliFreeSetCount' | 'writtenFreeSetCount'>
->;
+> & {
+  /** "" turns Meta Pixel tracking off. */
+  metaPixelId?: string;
+};
 
 export type PaymentActionOutcome = {
   outcome: string;

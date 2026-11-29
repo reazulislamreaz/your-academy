@@ -301,8 +301,11 @@ export default function PrivacyPolicyPage() {
 
             <SubHeading>What we do not collect</SubHeading>
             <p>
-              We do not use advertising networks or third-party analytics and tracking tools. We do
-              not take payments on the website, so we do not collect card or bank details.
+              We use the Meta Pixel (by Meta Platforms) on public and learner pages to measure how
+              well our advertising works, for example page visits, sign-ups, checkouts and
+              purchases. It sends Meta these events with identifiers such as content and package
+              IDs and prices; we do not send your name, email or phone number to it. We do not
+              take payments on the website, so we do not collect card or bank details.
             </p>
           </Section>
 
@@ -386,9 +389,9 @@ export default function PrivacyPolicyPage() {
 
           <Section id="cookies">
             <p>
-              We use only cookies and browser storage that are needed for the site to work, keep
-              your account secure, or remember your display preferences. We do not use advertising
-              or analytics cookies.
+              We use cookies and browser storage that are needed for the site to work, keep your
+              account secure, or remember your display preferences. The Meta Pixel also sets
+              Meta&rsquo;s own advertising-measurement cookies (such as <code>_fbp</code>).
             </p>
             <StorageTable />
             <p>

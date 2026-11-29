@@ -16,6 +16,7 @@ import {
 import { LockedContent } from '@/components/access/locked-content';
 import { isContentLockedError } from '@/lib/api/billing';
 import { ExamInfoCard } from './exam-info-card';
+import { useMetaViewContent } from '@/lib/analytics/use-meta-view-content';
 import { cn } from '@/lib/utils';
 
 type Props = {
@@ -54,6 +55,13 @@ export function WrittenQuestionSetView({
 
   const items = list.data?.pages.flatMap((p) => p.data) ?? [];
   const locked = Boolean(setQry.data?.locked) || isContentLockedError(list.error);
+  // Meta Pixel: the set detail loaded (success path only — not while loading / on errors).
+  useMetaViewContent(setQry.data ? setId : null, {
+    content_ids: [setId],
+    content_type: 'product',
+    content_name: setQry.data?.title,
+    content_category: 'written_question_set',
+  });
 
   return (
     <div className={cn('space-y-6', className)}>

@@ -2,6 +2,7 @@
 
 import { useIsMutating, useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
+import { toMetaValue, trackMetaEvent } from '@/lib/analytics/meta-pixel';
 import { startCheckout } from '@/lib/api/billing';
 
 const CHECKOUT_MUTATION_KEY = ['checkout'] as const;
@@ -22,7 +23,17 @@ export function useCheckout() {
     mutationFn: (packageId: string) => startCheckout(packageId),
     onMutate: (packageId) => setBuying(packageId),
     // The result comes back on /payment/* after the gateway.
-    onSuccess: (res) => window.location.assign(res.gatewayUrl),
+    onSuccess: (res) => {
+      // Meta Pixel: only once the server created the order — price is the server's, not ours.
+      trackMetaEvent('InitiateCheckout', {
+        value: toMetaValue(res.amount),
+        currency: res.currency || 'BDT',
+        content_ids: [res.packageId],
+        content_type: 'product',
+        num_items: 1,
+      });
+      window.location.assign(res.gatewayUrl);
+    },
     onError: () => setBuying(null),
   });
   return { ...mutation, buying };

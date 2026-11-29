@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Lock, LockOpen } from 'lucide-react';
-import type { SiteAccessSettings } from '@your-academy/shared';
+import { META_PIXEL_ID_INPUT_RE, type SiteAccessSettings } from '@your-academy/shared';
 import { AdminPage, AdminSection } from '@/components/admin/admin-page';
 import { PageHeader } from '@/components/layout/page-header';
 import { LoadError } from '@/components/loading';
@@ -21,19 +21,21 @@ import { adminBillingApi } from '@/lib/api/admin-billing';
 
 const QUERY_KEY = ['admin-access-settings'];
 
-/** DEC-060 — Paid System ON / OFF and the free Preli / Written set counts. */
+/** DEC-060 — Paid System ON / OFF, the free Preli / Written set counts, and the Meta Pixel ID. */
 export default function AdminPaidSystemPage() {
   const qc = useQueryClient();
   const settings = useQuery({ queryKey: QUERY_KEY, queryFn: adminBillingApi.getSettings });
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [preliN, setPreliN] = useState('');
   const [writtenN, setWrittenN] = useState('');
+  const [pixelId, setPixelId] = useState('');
   const [message, setMessage] = useState<{ kind: 'success' | 'danger'; text: string } | null>(null);
 
   useEffect(() => {
     if (!settings.data) return;
     setPreliN(String(settings.data.preliFreeSetCount));
     setWrittenN(String(settings.data.writtenFreeSetCount));
+    setPixelId(settings.data.metaPixelId ?? '');
   }, [settings.data]);
 
   const update = useMutation({
@@ -73,6 +75,9 @@ export default function AdminPaidSystemPage() {
   const countsValid = p !== null && w !== null && p <= 10000 && w <= 10000;
   const countsDirty =
     p !== settings.data.preliFreeSetCount || w !== settings.data.writtenFreeSetCount;
+  const pixelInput = pixelId.trim();
+  const pixelValid = META_PIXEL_ID_INPUT_RE.test(pixelInput);
+  const pixelDirty = pixelInput !== (settings.data.metaPixelId ?? '');
 
   return (
     <AdminPage>
@@ -158,6 +163,54 @@ export default function AdminPaidSystemPage() {
             }}
           >
             {update.isPending ? 'Saving…' : 'Save free set counts'}
+          </Button>
+        </Surface>
+      </AdminSection>
+
+      <AdminSection
+        title="Meta Pixel"
+        description="Facebook / Meta ad measurement on the public site and learner pages. Admin pages are never tracked."
+      >
+        <Surface className="space-y-4 p-4 sm:p-5">
+          <Field>
+            <Label htmlFor="meta-pixel-id">Meta Pixel ID</Label>
+            <Input
+              id="meta-pixel-id"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={20}
+              placeholder="e.g. 1309234254262917"
+              value={pixelId}
+              onChange={(e) => setPixelId(e.target.value)}
+              aria-invalid={!pixelValid}
+              aria-describedby="meta-pixel-id-hint"
+            />
+            <FieldHint>
+              <span id="meta-pixel-id-hint">
+                Digits only (10–20), from Meta Events Manager. Leave empty to disable tracking.
+              </span>{' '}
+              Current:{' '}
+              {settings.data.metaPixelId ? (
+                <span className="font-mono">{settings.data.metaPixelId}</span>
+              ) : (
+                'tracking off'
+              )}
+              .
+            </FieldHint>
+          </Field>
+          {!pixelValid ? (
+            <p className="text-sm text-[var(--danger-fg)]">
+              Enter 10–20 digits, or leave the field empty to turn tracking off.
+            </p>
+          ) : null}
+          <Button
+            disabled={!pixelValid || !pixelDirty || update.isPending}
+            onClick={() => {
+              setMessage(null);
+              update.mutate({ metaPixelId: pixelInput });
+            }}
+          >
+            {update.isPending ? 'Saving…' : 'Save Meta Pixel ID'}
           </Button>
         </Surface>
       </AdminSection>

@@ -13,14 +13,19 @@ export type SiteSettingsSnapshot = {
   paidSystemEnabled: boolean;
   preliFreeSetCount: number;
   writtenFreeSetCount: number;
+  /** Meta Pixel ID for the public site; null = tracking off. */
+  metaPixelId: string | null;
   updatedAt: Date;
 };
 
 export type SiteSettingsUpdate = Partial<
   Pick<SiteSettingsSnapshot, 'paidSystemEnabled' | 'preliFreeSetCount' | 'writtenFreeSetCount'>
->;
+> & {
+  /** Empty string or null clears it (tracking off). */
+  metaPixelId?: string | null;
+};
 
-/** DEC-060 — the single `site_settings` row (paid switch + free set counts). */
+/** DEC-060 — the single `site_settings` row (paid switch + free set counts + Meta Pixel ID). */
 @Injectable()
 export class SiteSettingsService {
   private cache: { value: SiteSettingsSnapshot; at: number } | null = null;
@@ -39,6 +44,7 @@ export class SiteSettingsService {
       paidSystemEnabled: row.paidSystemEnabled,
       preliFreeSetCount: row.preliFreeSetCount,
       writtenFreeSetCount: row.writtenFreeSetCount,
+      metaPixelId: row.metaPixelId,
       updatedAt: row.updatedAt,
     };
     this.cache = { value, at: Date.now() };
@@ -46,10 +52,13 @@ export class SiteSettingsService {
   }
 
   async update(patch: SiteSettingsUpdate, actorUserId: string): Promise<SiteSettingsSnapshot> {
+    const data = { ...patch };
+    // "" means "turn tracking off" — store null, never an empty string.
+    if (data.metaPixelId !== undefined) data.metaPixelId = data.metaPixelId || null;
     await this.prisma.siteSetting.upsert({
       where: { id: SETTINGS_ID },
-      update: { ...patch, updatedById: actorUserId },
-      create: { id: SETTINGS_ID, ...patch, updatedById: actorUserId },
+      update: { ...data, updatedById: actorUserId },
+      create: { id: SETTINGS_ID, ...data, updatedById: actorUserId },
     });
     this.cache = null;
     return this.get();
@@ -60,6 +69,7 @@ export class SiteSettingsService {
       paidSystemEnabled: s.paidSystemEnabled,
       preliFreeSetCount: s.preliFreeSetCount,
       writtenFreeSetCount: s.writtenFreeSetCount,
+      metaPixelId: s.metaPixelId,
       updatedAt: s.updatedAt.toISOString(),
     };
   }

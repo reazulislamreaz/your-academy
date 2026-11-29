@@ -57,6 +57,7 @@ Status values: `CONFIRMED` | `PROPOSED` | `NEEDS APPROVAL`
 | DEC-068 | Three paid plans, package reorder / single Recommended / safe delete, four-card pricing | CONFIRMED |
 | DEC-069 | All public marketing text editable in the homepage CMS (sections, pricing labels, footer, page headers) | CONFIRMED |
 | DEC-070 | Practice sets may not contain MCQs from paid Preli sets (audit SEC-2) | CONFIRMED |
+| DEC-071 | Meta Pixel: admin-configurable ID, standard events, `/admin` never tracked | CONFIRMED |
 
 ---
 
@@ -745,6 +746,12 @@ Status values: `CONFIRMED` | `PROPOSED` | `NEEDS APPROVAL`
 |-------|-------|
 | Decision | Practice sets (Quiz, Model-Test kind, daily/subject/topic quizzes) are free under DEC-060 and never consult `AccessPolicyService`, so they must not contain bank MCQs from Preli sets beyond the free N. Admin create/update rejects such questions with `422 PRACTICE_SET_LOCKED_QUESTIONS` and a message naming up to three of the paid sets. The check uses the free-N list even while the paid system is OFF, so turning it on later cannot turn an existing quiz into a leak. Hand-made questions (no set) are always allowed. Existing practice sets are **not** changed (owner choice); a read-only SQL report lists any that already contain such questions. |
 | Status | **CONFIRMED** (owner choice, option 1, 2026-11-25) |
+### DEC-071 — Meta Pixel (admin-configurable)
+
+| Field | Value |
+|-------|-------|
+| Decision | `site_settings.meta_pixel_id` (10–20 digits; `""` → null = off), edited in Admin → Paid system via `PATCH /admin/access-settings`, exposed publicly only as `metaPixelId` in `GET /public/access-config`. Migration `20261130120000_site_settings_meta_pixel_id` seeds `1309234254262917`. Web: `components/analytics/meta-pixel.tsx` (root layout) loads `fbevents.js` once, `autoConfig` off and `disablePushState` (no automatic events), one PageView per path + query; every event goes through `lib/analytics/meta-pixel.ts` (`trackMetaEvent`, try/catch, eventID per event). Events: ViewContent (Preli / Written / Topic set detail loaded, `/packages` loaded), CompleteRegistration (register success), InitiateCheckout (server created the order; server price), Purchase + Subscribe (payment result shows SUCCESS from our API; once per `tran_id` via session + local storage, eventIDs `purchase.<tran_id>` / `subscribe.<tran_id>`), Contact (first delivered learner/guest support message per conversation per tab session). Skipped: AddPaymentInfo (payment method is chosen on SSLCommerz), Search (in-set search is a debounced filter, no submit). `/admin/*` never loads or sends anything. No PII in params. Nginx CSP allows `https://connect.facebook.net` in `script-src`. Privacy policy discloses the Pixel. |
+| Status | **CONFIRMED** (owner request 2026-11-30) |
 
 ### Deferred / NEEDS APPROVAL (explicitly out of Phase 1)
 

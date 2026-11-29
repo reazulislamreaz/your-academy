@@ -87,14 +87,23 @@ export type SiteAccessSettings = {
   paidSystemEnabled: boolean;
   preliFreeSetCount: number;
   writtenFreeSetCount: number;
+  /** Meta (Facebook) Pixel ID; null = tracking disabled. */
+  metaPixelId: string | null;
   updatedAt: string;
 };
+
+/** A Meta Pixel ID: digits only, 10–20 long. */
+export const META_PIXEL_ID_RE = /^\d{10,20}$/;
+/** Admin input: a valid Pixel ID, or "" to disable tracking. */
+export const META_PIXEL_ID_INPUT_RE = /^(\d{10,20})?$/;
 
 /** Public flags the web app needs (no counts of other users, no secrets). */
 export type PublicAccessConfig = {
   paidSystemEnabled: boolean;
   /** False when SSLCommerz credentials are not set — Buy buttons explain why. */
   paymentsConfigured: boolean;
+  /** Meta Pixel ID for the public site (it is public by nature); null = no tracking. */
+  metaPixelId: string | null;
 };
 
 export type SubscriptionPackageDto = {
@@ -218,12 +227,20 @@ export type AdminUserSubscriptionDetail = AdminSubscriberRow & {
 };
 
 /** Result of `POST /payments/checkout`. */
-export type CheckoutResult = { tranId: string; gatewayUrl: string };
+export type CheckoutResult = {
+  tranId: string;
+  gatewayUrl: string;
+  /** Server-priced order details (ad measurement on the web; never trusted from the client). */
+  packageId: string;
+  amount: string;
+  currency: string;
+};
 
 /** Safe for the logged-out result page: looked up by the unguessable tran_id. */
 export type PaymentOrderPublicStatus = {
   tranId: string;
   status: PaymentOrderStatus;
+  packageId: string;
   packageName: string;
   amount: string;
   currency: string;
