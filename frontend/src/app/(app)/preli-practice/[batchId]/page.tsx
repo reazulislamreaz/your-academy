@@ -38,7 +38,7 @@ export default function PreliPracticePreparePage() {
         <Alert variant="danger">
           {setQry.error instanceof ApiError ? setQry.error.message : 'Question set not found.'}{' '}
           <Link href="/preli-practice" className="font-semibold underline-offset-2 hover:underline">
-            Back to Preli Practice
+            Back to Preli Question Exam Practice
           </Link>
         </Alert>
       </LearnerPage>

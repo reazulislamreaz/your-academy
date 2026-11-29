@@ -54,7 +54,7 @@ export function RecommendedExams({ practiceSets, publicExams, loading }: Props) 
             href="/preli-practice"
             className="text-[var(--accent)] underline-offset-2 hover:underline"
           >
-            Preli Practice
+            Preli Question Exam Practice
           </Link>
         </div>
       </div>

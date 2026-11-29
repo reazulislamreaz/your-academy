@@ -27,7 +27,7 @@ export function PreliPracticeStartModal({
   setTitle,
   questionCount,
   pending = false,
-  title = 'Start Preli Practice',
+  title = 'Start Preli Question Exam Practice',
   onStart,
   onClose,
 }: Props) {

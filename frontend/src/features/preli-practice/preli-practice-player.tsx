@@ -85,7 +85,7 @@ export function PreliPracticePlayer({ setId, basePath = '/preli-practice' }: Pro
 
   useEffect(() => {
     if (!hydrated || durationMinutes == null || startedAtMs == null) return;
-    const title = setQry.data?.title ?? loadPreliPracticeSession(setId)?.setTitle ?? 'Preli Practice';
+    const title = setQry.data?.title ?? loadPreliPracticeSession(setId)?.setTitle ?? 'Preli Question Exam Practice';
     savePreliPracticeSession({
       setId,
       setTitle: title,
@@ -102,7 +102,7 @@ export function PreliPracticePlayer({ setId, basePath = '/preli-practice' }: Pro
   }, [durationMinutes, hydrated, startedAtMs]);
 
   const questions = questionsQry.data ?? [];
-  const setTitle = setQry.data?.title ?? 'Preli Practice';
+  const setTitle = setQry.data?.title ?? 'Preli Question Exam Practice';
 
   const submit = useCallback(
     async (timedOut: boolean, elapsedSeconds: number) => {
@@ -191,7 +191,7 @@ export function PreliPracticePlayer({ setId, basePath = '/preli-practice' }: Pro
   if (!hydrated || durationMinutes == null || startedAtMs == null) {
     return (
       <div className="mx-auto flex min-h-[40vh] w-full max-w-3xl items-center justify-center px-4">
-        <p className="text-sm text-[var(--muted)]">Loading Preli Practice…</p>
+        <p className="text-sm text-[var(--muted)]">Loading Preli Question Exam Practice…</p>
       </div>
     );
   }
@@ -239,7 +239,7 @@ export function PreliPracticePlayer({ setId, basePath = '/preli-practice' }: Pro
         <div className="flex items-start justify-between gap-2.5 sm:items-center sm:gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-[0.625rem] font-semibold tracking-[0.14em] text-[var(--muted)] uppercase sm:text-[0.65rem]">
-              Preli Practice
+              Preli Question Exam Practice
             </p>
             <h1 className="mt-0.5 truncate font-display text-base font-bold tracking-tight text-[var(--ink)] sm:text-xl">
               {setTitle}

@@ -33,7 +33,7 @@ export default function PreliPracticeResultPage() {
         <Alert variant="warning">
           No result found for this practice session.{' '}
           <Link href="/preli-practice" className="font-semibold underline-offset-2 hover:underline">
-            Back to Preli Practice
+            Back to Preli Question Exam Practice
           </Link>
         </Alert>
       </div>

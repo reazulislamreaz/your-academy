@@ -21,7 +21,7 @@ type Props = {
 export function PreliPracticeResultView({
   result,
   basePath = '/preli-practice',
-  kindLabel = 'Preli Practice',
+  kindLabel = 'Preli Question Exam Practice',
   backHref,
   backLabel = 'Back to Preli Sets',
   retakeHref: retakeHrefProp,

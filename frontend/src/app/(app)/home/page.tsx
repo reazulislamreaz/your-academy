@@ -261,7 +261,7 @@ export default function StudyHomePage() {
 
       <Reveal delayMs={80} className="grid gap-4 lg:grid-cols-5">
         <Surface elevated className="space-y-5 overflow-x-clip p-3.5 sm:p-5 lg:col-span-3">
-          <SectionTitle title="Continue practice" href="/preli-practice" linkLabel="Preli Practice" />
+          <SectionTitle title="Continue practice" href="/preli-practice" linkLabel="Preli Question Exam Practice" />
           {last ? (
             <div className="rounded-[var(--radius)] border border-[var(--line)] bg-[var(--bg-muted)]/50 p-4">
               <p className="text-[0.6875rem] font-semibold tracking-[0.14em] text-[var(--muted)] uppercase">
@@ -282,10 +282,10 @@ export default function StudyHomePage() {
               nested
               className="py-8"
               title="No practice history yet"
-              description="Start a Quiz, Model Test, or Preli Practice to build history here."
+              description="Start a Quiz, Model Test, or Preli Question Exam Practice to build history here."
               action={
                 <Link href="/preli-practice">
-                  <Button size="sm">Open Preli Practice</Button>
+                  <Button size="sm">Open Preli Question Exam Practice</Button>
                 </Link>
               }
             />
@@ -310,7 +310,7 @@ export default function StudyHomePage() {
               />
               <QuickLink
                 href="/preli-practice"
-                title="Preli Practice"
+                title="Preli Question Exam Practice"
                 description="Set your own time on Preli MCQ sets"
                 icon={BookOpenText}
               />

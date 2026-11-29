@@ -48,7 +48,7 @@ export const learnerNavGroups: LearnerNavGroup[] = [
     items: [
       { href: '/live-quizzes', label: 'Quiz', icon: Sparkles, match: 'prefix' },
       { href: '/live-model-tests', label: 'Model Test', icon: Layers3, match: 'prefix' },
-      { href: '/preli-practice', label: 'Preli Practice', icon: Timer, match: 'prefix' },
+      { href: '/preli-practice', label: 'Preli Question Exam Practice', icon: Timer, match: 'prefix' },
     ],
   },
   {
