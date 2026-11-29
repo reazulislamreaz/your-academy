@@ -4,21 +4,23 @@ import type { CategoryNode } from '@/lib/api/types';
 export const QUESTION_BANK_CATEGORIES_PATH = '/question-bank-categories';
 export const ALL_TOPICS_PATH = '/topic-categories';
 
-/** Folder explorer deep-link: Category → Sub → Child on `/topic-categories`. */
+/** Folder explorer deep-link: Category → Sub → Child → Grandchild on `/topic-categories`. */
 export function topicExplorerHref(opts?: {
   categoryId?: string | null;
   subcategoryId?: string | null;
   childCategoryId?: string | null;
+  grandChildCategoryId?: string | null;
 }): string {
   const sp = new URLSearchParams();
   if (opts?.categoryId) sp.set('categoryId', opts.categoryId);
   if (opts?.subcategoryId) sp.set('subcategoryId', opts.subcategoryId);
   if (opts?.childCategoryId) sp.set('childCategoryId', opts.childCategoryId);
+  if (opts?.grandChildCategoryId) sp.set('grandChildCategoryId', opts.grandChildCategoryId);
   const q = sp.toString();
   return q ? `${ALL_TOPICS_PATH}?${q}` : ALL_TOPICS_PATH;
 }
 
-/** Dedicated Topic Base folder page (title-first sets for a leaf Sub/Child). */
+/** Dedicated Topic Base folder page (title-first sets for a leaf Sub/Child/Grandchild). */
 export function topicBaseHref(topicNodeId: string): string {
   return `/topic-base/${encodeURIComponent(topicNodeId)}`;
 }

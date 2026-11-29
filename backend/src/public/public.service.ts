@@ -1208,7 +1208,7 @@ export class PublicService {
     return { items, nextCursor, total };
   }
 
-  /** Topic Base directory: Category → Sub Category → Child Category (DEC-042). */
+  /** Topic Base directory: Category → Sub Category → Child Category → Grandchild Category (DEC-042). */
   async listTopicDirectory() {
     const roots = await this.prisma.category.findMany({
       where: { parentId: null, isActive: true, scope: CategoryScope.TOPIC },
@@ -1224,6 +1224,13 @@ export class PublicService {
               orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
               include: {
                 _count: { select: { topicChildQuestions: true } },
+                children: {
+                  where: { isActive: true, scope: CategoryScope.TOPIC },
+                  orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+                  include: {
+                    _count: { select: { topicGrandChildQuestions: true } },
+                  },
+                },
               },
             },
           },
@@ -1258,14 +1265,27 @@ export class PublicService {
           questionCount: g._count.topicChildQuestions,
           parentId: child.id,
           parentName: child.name,
+          children: g.children.map((gg) => ({
+            id: gg.id,
+            name: gg.name,
+            slug: gg.slug,
+            description: gg.description,
+            iconKey: gg.iconKey,
+            sortOrder: gg.sortOrder,
+            questionCount: gg._count.topicGrandChildQuestions,
+            parentId: g.id,
+            parentName: g.name,
+          })),
         })),
       })),
     }));
   }
 
   /**
-   * Resolve a Topic node by id — Level 1 (Category), Level 2 (Sub), or Level 3 (Child).
-   * Questions: L1 by categoryId (all nested), L2 by subcategoryId, L3 by childCategoryId.
+   * Resolve a Topic node by id — Level 1 (Category), Level 2 (Sub), Level 3 (Child), or
+   * Level 4 (Grandchild).
+   * Questions: L1 by categoryId (all nested), L2 by subcategoryId, L3 by childCategoryId,
+   * L4 by grandChildCategoryId. L4 questions also carry their L3/L2/L1 ids.
    */
   async getTopicSubcategory(topicNodeId: string) {
     const node = await this.prisma.category.findFirst({
@@ -1282,7 +1302,16 @@ export class PublicService {
             slug: true,
             iconKey: true,
             parentId: true,
-            parent: { select: { id: true, name: true, slug: true, iconKey: true } },
+            parent: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                iconKey: true,
+                parentId: true,
+                parent: { select: { id: true, name: true, slug: true, iconKey: true } },
+              },
+            },
           },
         },
         _count: {
@@ -1290,6 +1319,7 @@ export class PublicService {
             topicQuestions: true,
             topicSubQuestions: true,
             topicChildQuestions: true,
+            topicGrandChildQuestions: true,
             children: true,
           },
         },
@@ -1320,6 +1350,7 @@ export class PublicService {
         },
         subcategory: null,
         childCategory: null,
+        grandChildCategory: null,
       };
     }
 
@@ -1327,6 +1358,52 @@ export class PublicService {
       throw new NotFoundException(
         createErrorResponse('TOPIC_NOT_FOUND', 'Topic not found', newRequestId()),
       );
+    }
+
+    const isGrandChildCategory = Boolean(node.parent.parent?.parentId);
+    if (isGrandChildCategory) {
+      const childCategory = node.parent;
+      const subcategory = node.parent.parent;
+      const category = node.parent.parent?.parent;
+      if (!subcategory || !category) {
+        throw new NotFoundException(
+          createErrorResponse('TOPIC_NOT_FOUND', 'Topic not found', newRequestId()),
+        );
+      }
+      return {
+        id: node.id,
+        name: node.name,
+        slug: node.slug,
+        description: node.description,
+        iconKey: node.iconKey,
+        level: 'grandchild' as const,
+        questionCount: node._count.topicGrandChildQuestions,
+        folderCount: 0,
+        category: {
+          id: category.id,
+          name: category.name,
+          slug: category.slug,
+          iconKey: category.iconKey,
+        },
+        subcategory: {
+          id: subcategory.id,
+          name: subcategory.name,
+          slug: subcategory.slug,
+          iconKey: subcategory.iconKey,
+        },
+        childCategory: {
+          id: childCategory.id,
+          name: childCategory.name,
+          slug: childCategory.slug,
+          iconKey: childCategory.iconKey,
+        },
+        grandChildCategory: {
+          id: node.id,
+          name: node.name,
+          slug: node.slug,
+          iconKey: node.iconKey,
+        },
+      };
     }
 
     const isChildCategory = Boolean(node.parent.parentId);
@@ -1346,7 +1423,7 @@ export class PublicService {
         iconKey: node.iconKey,
         level: 'child' as const,
         questionCount: node._count.topicChildQuestions,
-        folderCount: 0,
+        folderCount: node._count.children,
         category: {
           id: category.id,
           name: category.name,
@@ -1365,6 +1442,7 @@ export class PublicService {
           slug: node.slug,
           iconKey: node.iconKey,
         },
+        grandChildCategory: null,
       };
     }
 
@@ -1385,6 +1463,7 @@ export class PublicService {
       },
       subcategory: { id: node.id, name: node.name, slug: node.slug, iconKey: node.iconKey },
       childCategory: null,
+      grandChildCategory: null,
     };
   }
 
@@ -1400,9 +1479,11 @@ export class PublicService {
     const scopeWhere: Prisma.TopicQuestionWhereInput =
       meta.level === 'category'
         ? { categoryId: meta.id }
-        : meta.level === 'child'
-          ? { childCategoryId: meta.id }
-          : {
+        : meta.level === 'grandchild'
+          ? { grandChildCategoryId: meta.id }
+          : meta.level === 'child'
+            ? { childCategoryId: meta.id }
+            : {
               OR: [
                 { subcategoryId: meta.id },
                 { childCategory: { parentId: meta.id, scope: CategoryScope.TOPIC } },
@@ -1438,6 +1519,7 @@ export class PublicService {
         category: { select: { id: true, name: true, slug: true } },
         subcategory: { select: { id: true, name: true, slug: true, iconKey: true } },
         childCategory: { select: { id: true, name: true, slug: true, iconKey: true } },
+        grandChildCategory: { select: { id: true, name: true, slug: true, iconKey: true } },
       },
     });
 
@@ -1481,6 +1563,13 @@ export class PublicService {
               slug: q.childCategory.slug,
             }
           : null,
+        grandChildCategory: q.grandChildCategory
+          ? {
+              id: q.grandChildCategory.id,
+              name: q.grandChildCategory.name,
+              slug: q.grandChildCategory.slug,
+            }
+          : null,
         options,
         correctAnswerLabel,
         correctAnswerBn: correctAnswerLabel ? BN_LABEL[correctAnswerLabel] ?? '' : '',
@@ -1495,8 +1584,8 @@ export class PublicService {
   }
 
   /**
-   * Title-first Topic collections for a leaf Sub Category or Child Category.
-   * Category (L1) and intermediate Sub folders with children return no sets.
+   * Title-first Topic collections for a leaf Sub, Child, or Grandchild Category.
+   * Category (L1) and intermediate Sub / Child folders with children return no sets.
    */
   async listTopicSets(
     topicNodeId: string,
@@ -1513,6 +1602,7 @@ export class PublicService {
         category: { id: string; name: string };
         subcategory: { id: string; name: string };
         childCategory: { id: string; name: string } | null;
+        grandChildCategory: { id: string; name: string } | null;
       }>,
       nextCursor: null as string | null,
       total: 0,
@@ -1523,7 +1613,10 @@ export class PublicService {
       return empty;
     }
 
-    if (meta.level === 'subcategory' && (meta.folderCount ?? 0) > 0) {
+    if (
+      (meta.level === 'subcategory' || meta.level === 'child') &&
+      (meta.folderCount ?? 0) > 0
+    ) {
       // Intermediate folder — only child folders, not sets.
       return empty;
     }
@@ -1531,9 +1624,11 @@ export class PublicService {
     const where: Prisma.TopicUploadBatchWhereInput = {
       status: { in: [QuestionUploadStatus.COMPLETED, QuestionUploadStatus.ARCHIVED] },
       questions: { some: {} },
-      ...(meta.level === 'child'
-        ? { childCategoryId: meta.id }
-        : { subcategoryId: meta.id, childCategoryId: null }),
+      ...(meta.level === 'grandchild'
+        ? { grandChildCategoryId: meta.id }
+        : meta.level === 'child'
+          ? { childCategoryId: meta.id, grandChildCategoryId: null }
+          : { subcategoryId: meta.id, childCategoryId: null }),
     };
 
     const limit = Math.min(Math.max(params.limit ?? 20, 1), 100);
@@ -1553,6 +1648,7 @@ export class PublicService {
           category: { select: { id: true, name: true } },
           subcategory: { select: { id: true, name: true } },
           childCategory: { select: { id: true, name: true } },
+          grandChildCategory: { select: { id: true, name: true } },
           _count: { select: { questions: true } },
         },
       }),
@@ -1569,6 +1665,7 @@ export class PublicService {
       category: b.category,
       subcategory: b.subcategory,
       childCategory: b.childCategory,
+      grandChildCategory: b.grandChildCategory,
     }));
 
     return { items, nextCursor, total };
@@ -1590,9 +1687,11 @@ export class PublicService {
         categoryId: true,
         subcategoryId: true,
         childCategoryId: true,
+        grandChildCategoryId: true,
         category: { select: { id: true, name: true, slug: true, iconKey: true } },
         subcategory: { select: { id: true, name: true, slug: true, iconKey: true } },
         childCategory: { select: { id: true, name: true, slug: true, iconKey: true } },
+        grandChildCategory: { select: { id: true, name: true, slug: true, iconKey: true } },
         _count: { select: { questions: true } },
       },
     });
@@ -1611,9 +1710,11 @@ export class PublicService {
       category: batch.category,
       subcategory: batch.subcategory,
       childCategory: batch.childCategory,
+      grandChildCategory: batch.grandChildCategory,
       categoryId: batch.categoryId,
       subcategoryId: batch.subcategoryId,
       childCategoryId: batch.childCategoryId,
+      grandChildCategoryId: batch.grandChildCategoryId,
     };
   }
 
@@ -1654,6 +1755,7 @@ export class PublicService {
         category: { select: { id: true, name: true, slug: true } },
         subcategory: { select: { id: true, name: true, slug: true, iconKey: true } },
         childCategory: { select: { id: true, name: true, slug: true, iconKey: true } },
+        grandChildCategory: { select: { id: true, name: true, slug: true, iconKey: true } },
       },
     });
 
@@ -1694,6 +1796,13 @@ export class PublicService {
               id: q.childCategory.id,
               name: q.childCategory.name,
               slug: q.childCategory.slug,
+            }
+          : null,
+        grandChildCategory: q.grandChildCategory
+          ? {
+              id: q.grandChildCategory.id,
+              name: q.grandChildCategory.name,
+              slug: q.grandChildCategory.slug,
             }
           : null,
         options,

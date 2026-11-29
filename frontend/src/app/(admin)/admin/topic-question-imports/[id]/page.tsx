@@ -42,9 +42,11 @@ type TopicBatchDetail = {
   categoryId: string;
   subcategoryId: string;
   childCategoryId: string | null;
+  grandChildCategoryId?: string | null;
   category: { id: string; name: string };
   subcategory: { id: string; name: string; iconKey?: string | null };
   childCategory?: { id: string; name: string; iconKey?: string | null } | null;
+  grandChildCategory?: { id: string; name: string; iconKey?: string | null } | null;
   uploadedBy: { id: string; name: string };
 };
 
@@ -196,6 +198,7 @@ export default function TopicImportDetailPage() {
   const [categoryId, setCategoryId] = useState('');
   const [subcategoryId, setSubcategoryId] = useState('');
   const [childCategoryId, setChildCategoryId] = useState('');
+  const [grandChildCategoryId, setGrandChildCategoryId] = useState('');
   const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
   const [questionDraft, setQuestionDraft] = useState<QuestionDraft>(emptyDraft());
   const [adding, setAdding] = useState(false);
@@ -230,6 +233,7 @@ export default function TopicImportDetailPage() {
     setCategoryId(batch.data.categoryId);
     setSubcategoryId(batch.data.subcategoryId);
     setChildCategoryId(batch.data.childCategoryId ?? '');
+    setGrandChildCategoryId(batch.data.grandChildCategoryId ?? '');
   }, [batch.data]);
 
   const selectedCategory = useMemo(
@@ -241,6 +245,11 @@ export default function TopicImportDetailPage() {
     [selectedCategory, subcategoryId],
   );
   const childOptions = selectedSubcategory?.children ?? [];
+  const selectedChild = useMemo(
+    () => childOptions.find((c) => c.id === childCategoryId) ?? null,
+    [childOptions, childCategoryId],
+  );
+  const grandChildOptions = selectedChild?.children ?? [];
 
   const invalidateAll = () => {
     void qc.invalidateQueries({ queryKey: ['admin-topic-import', id] });
@@ -262,6 +271,7 @@ export default function TopicImportDetailPage() {
           categoryId,
           subcategoryId,
           childCategoryId: childCategoryId || null,
+          grandChildCategoryId: (childCategoryId && grandChildCategoryId) || null,
         }),
       }),
     onSuccess: () => {
@@ -423,6 +433,9 @@ export default function TopicImportDetailPage() {
             {data.childCategory ? (
               <Badge variant="info">{data.childCategory.name}</Badge>
             ) : null}
+            {data.grandChildCategory ? (
+              <Badge variant="info">{data.grandChildCategory.name}</Badge>
+            ) : null}
           </div>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -488,6 +501,7 @@ export default function TopicImportDetailPage() {
                     setCategoryId(e.target.value);
                     setSubcategoryId('');
                     setChildCategoryId('');
+                    setGrandChildCategoryId('');
                   }}
                 >
                   <option value="">Select category…</option>
@@ -503,6 +517,7 @@ export default function TopicImportDetailPage() {
                     setCategoryId(created.id);
                     setSubcategoryId('');
                     setChildCategoryId('');
+                    setGrandChildCategoryId('');
                   }}
                 />
               </div>
@@ -517,6 +532,7 @@ export default function TopicImportDetailPage() {
                   onChange={(e) => {
                     setSubcategoryId(e.target.value);
                     setChildCategoryId('');
+                    setGrandChildCategoryId('');
                   }}
                   disabled={!selectedCategory}
                 >
@@ -536,6 +552,7 @@ export default function TopicImportDetailPage() {
                   onCreated={(created) => {
                     setSubcategoryId(created.id);
                     setChildCategoryId('');
+                    setGrandChildCategoryId('');
                   }}
                 />
               </div>
@@ -545,7 +562,10 @@ export default function TopicImportDetailPage() {
               <Select
                 id="edit-child"
                 value={childCategoryId}
-                onChange={(e) => setChildCategoryId(e.target.value)}
+                onChange={(e) => {
+                  setChildCategoryId(e.target.value);
+                  setGrandChildCategoryId('');
+                }}
                 disabled={!selectedSubcategory || childOptions.length === 0}
               >
                 <option value="">
@@ -556,6 +576,28 @@ export default function TopicImportDetailPage() {
                       : 'None'}
                 </option>
                 {childOptions.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field>
+              <Label htmlFor="edit-grandchild">4 · Grandchild Category (optional)</Label>
+              <Select
+                id="edit-grandchild"
+                value={grandChildCategoryId}
+                onChange={(e) => setGrandChildCategoryId(e.target.value)}
+                disabled={!selectedChild || grandChildOptions.length === 0}
+              >
+                <option value="">
+                  {!selectedChild
+                    ? 'Select a child category first…'
+                    : grandChildOptions.length === 0
+                      ? 'No grandchild categories'
+                      : 'None'}
+                </option>
+                {grandChildOptions.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>

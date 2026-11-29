@@ -23,13 +23,13 @@ export class CategoriesService {
 
   /**
    * Max depth for a bank. Preli/Written stay at 2 (DEC-007).
-   * Topic Base allows Category → Sub Category → Child Category (depth 3).
+   * Topic Base allows Category → Sub Category → Child Category → Grandchild Category (depth 4).
    */
   private maxDepthForScope(scope: CategoryScope): number {
-    return scope === CategoryScope.TOPIC ? 3 : 2;
+    return scope === CategoryScope.TOPIC ? 4 : 2;
   }
 
-  /** Depth of a node (1 = root). Walks up to 3 parents. */
+  /** Depth of a node (1 = root). Walks up to 4 parents (stops past 5 as a cycle guard). */
   private async depthOf(categoryId: string): Promise<number> {
     let depth = 1;
     let currentId: string | null = categoryId;
@@ -44,12 +44,28 @@ export class CategoriesService {
       if (!row?.parentId) break;
       depth += 1;
       currentId = row.parentId;
-      if (depth > 4) break;
+      if (depth > 5) break;
     }
     return depth;
   }
 
-  /** Public/learner tree: active roots + active children (+ Topic L3 nested). */
+  /** Number of descendant levels under a node (0 = leaf). Bounded by the Topic max depth. */
+  private async levelsBelow(categoryId: string): Promise<number> {
+    let levels = 0;
+    let frontier = [categoryId];
+    while (frontier.length > 0 && levels < 4) {
+      const rows: { id: string }[] = await this.prisma.category.findMany({
+        where: { parentId: { in: frontier } },
+        select: { id: true },
+      });
+      if (rows.length === 0) break;
+      levels += 1;
+      frontier = rows.map((r) => r.id);
+    }
+    return levels;
+  }
+
+  /** Public/learner tree: active roots + active children (+ Topic L3 / L4 nested). */
   async listActive(scope: CategoryScope = CategoryScope.PRELIMINARY) {
     const roots = await this.prisma.category.findMany({
       where: { parentId: null, isActive: true, scope },
@@ -70,6 +86,13 @@ export class CategoriesService {
               orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
               include: {
                 _count: { select: { topicChildQuestions: true } },
+                children: {
+                  where: { isActive: true, scope },
+                  orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+                  include: {
+                    _count: { select: { topicGrandChildQuestions: true } },
+                  },
+                },
               },
             },
           },
@@ -107,6 +130,17 @@ export class CategoriesService {
                 scope: g.scope,
                 iconKey: g.iconKey,
                 questionCount: g._count.topicChildQuestions,
+                children: g.children.map((gg) => ({
+                  id: gg.id,
+                  name: gg.name,
+                  slug: gg.slug,
+                  description: gg.description,
+                  isActive: gg.isActive,
+                  sortOrder: gg.sortOrder,
+                  scope: gg.scope,
+                  iconKey: gg.iconKey,
+                  questionCount: gg._count.topicGrandChildQuestions,
+                })),
               }))
             : [],
       })),
@@ -140,9 +174,23 @@ export class CategoriesService {
               include: {
                 _count: {
                   select: {
+                    children: true,
                     topicChildQuestions: true,
                     practiceSetTopics: true,
                     documents: true,
+                  },
+                },
+                children: {
+                  where: { scope },
+                  orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+                  include: {
+                    _count: {
+                      select: {
+                        topicGrandChildQuestions: true,
+                        practiceSetTopics: true,
+                        documents: true,
+                      },
+                    },
                   },
                 },
               },
@@ -233,6 +281,23 @@ export class CategoriesService {
                 questionCount: g._count.topicChildQuestions,
                 practiceSetCount: g._count.practiceSetTopics,
                 documentCount: g._count.documents,
+                childCategoryCount: g._count.children,
+                children: g.children.map((gg) => ({
+                  id: gg.id,
+                  name: gg.name,
+                  slug: gg.slug,
+                  description: gg.description,
+                  isActive: gg.isActive,
+                  sortOrder: gg.sortOrder,
+                  parentId: gg.parentId,
+                  scope: gg.scope,
+                  iconKey: gg.iconKey,
+                  createdAt: gg.createdAt,
+                  updatedAt: gg.updatedAt,
+                  questionCount: gg._count.topicGrandChildQuestions,
+                  practiceSetCount: gg._count.practiceSetTopics,
+                  documentCount: gg._count.documents,
+                })),
               }))
             : [],
       })),
@@ -274,7 +339,7 @@ export class CategoriesService {
           createErrorResponse(
             'INVALID_HIERARCHY',
             scope === CategoryScope.TOPIC
-              ? 'Topic Base allows at most three levels (Category → Sub Category → Child Category)'
+              ? 'Topic Base allows at most four levels (Category → Sub Category → Child Category → Grandchild Category)'
               : 'Only two category levels are allowed',
             newRequestId(),
           ),
@@ -367,17 +432,15 @@ export class CategoriesService {
             createErrorResponse(
               'INVALID_HIERARCHY',
               existing.scope === CategoryScope.TOPIC
-                ? 'Topic Base allows at most three levels (Category → Sub Category → Child Category)'
+                ? 'Topic Base allows at most four levels (Category → Sub Category → Child Category → Grandchild Category)'
                 : 'Only two category levels are allowed',
               newRequestId(),
             ),
           );
         }
-        // Moving a node that already has children must keep the subtree within max depth.
-        const existingChildDepth = await this.prisma.category.count({
-          where: { parentId: id },
-        });
-        if (existingChildDepth > 0 && nextDepth + 1 > maxDepth) {
+        // Moving a node that already has descendants must keep the whole subtree within max depth.
+        const subtreeLevelsBelow = await this.levelsBelow(id);
+        if (subtreeLevelsBelow > 0 && nextDepth + subtreeLevelsBelow > maxDepth) {
           throw new BadRequestException(
             createErrorResponse(
               'INVALID_HIERARCHY',

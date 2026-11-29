@@ -52,20 +52,22 @@ function explorerHref(
     categoryId?: string | null;
     subcategoryId?: string | null;
     childCategoryId?: string | null;
+    grandChildCategoryId?: string | null;
   },
 ): string {
   const sp = new URLSearchParams();
   if (opts?.categoryId) sp.set('categoryId', opts.categoryId);
   if (opts?.subcategoryId) sp.set('subcategoryId', opts.subcategoryId);
   if (opts?.childCategoryId) sp.set('childCategoryId', opts.childCategoryId);
+  if (opts?.grandChildCategoryId) sp.set('grandChildCategoryId', opts.grandChildCategoryId);
   const q = sp.toString();
   return q ? `${root}?${q}` : root;
 }
 
 /**
  * Folder-style Topic Base explorer (DEC-042):
- * Category → Sub Category → Child Category.
- * Title-first sets appear only on leaf Sub/Child folders with uploads.
+ * Category → Sub Category → Child Category → Grandchild Category.
+ * Title-first sets appear only on leaf Sub/Child/Grandchild folders with uploads.
  */
 export function AllTopicsDirectory({
   heading = 'All Topics',
@@ -82,6 +84,7 @@ export function AllTopicsDirectory({
   const categoryId = searchParams.get('categoryId')?.trim() || '';
   const subcategoryId = searchParams.get('subcategoryId')?.trim() || '';
   const childCategoryId = searchParams.get('childCategoryId')?.trim() || '';
+  const grandChildCategoryId = searchParams.get('grandChildCategoryId')?.trim() || '';
 
   const tree = useQuery({
     queryKey: publicCategoriesQueryKey('TOPIC'),
@@ -103,8 +106,13 @@ export function AllTopicsDirectory({
     () => selectedSubcategory?.children?.find((c) => c.id === childCategoryId) ?? null,
     [selectedSubcategory, childCategoryId],
   );
+  const selectedGrandChild = useMemo(
+    () => selectedChild?.children?.find((c) => c.id === grandChildCategoryId) ?? null,
+    [selectedChild, grandChildCategoryId],
+  );
 
   const activeFolderName =
+    selectedGrandChild?.name ||
     selectedChild?.name ||
     selectedSubcategory?.name ||
     selectedCategory?.name ||
@@ -145,14 +153,35 @@ export function AllTopicsDirectory({
         }),
       }));
     }
+    if (selectedCategory && selectedSubcategory && selectedChild && !grandChildCategoryId) {
+      return (selectedChild.children ?? []).map((grandChild) => ({
+        id: grandChild.id,
+        name: grandChild.name,
+        iconKey: asIcon(
+          grandChild.iconKey ||
+            selectedChild.iconKey ||
+            selectedSubcategory.iconKey ||
+            selectedCategory.iconKey,
+          grandChild.name,
+        ),
+        href: explorerHref(topicsRoot, {
+          categoryId: selectedCategory.id,
+          subcategoryId: selectedSubcategory.id,
+          childCategoryId: selectedChild.id,
+          grandChildCategoryId: grandChild.id,
+        }),
+      }));
+    }
     return [];
   }, [
     roots,
     categoryId,
     subcategoryId,
     childCategoryId,
+    grandChildCategoryId,
     selectedCategory,
     selectedSubcategory,
+    selectedChild,
     topicsRoot,
   ]);
 
@@ -185,20 +214,34 @@ export function AllTopicsDirectory({
         }),
       });
     }
+    if (selectedCategory && selectedSubcategory && selectedChild && selectedGrandChild) {
+      items.push({
+        label: selectedGrandChild.name,
+        href: explorerHref(topicsRoot, {
+          categoryId: selectedCategory.id,
+          subcategoryId: selectedSubcategory.id,
+          childCategoryId: selectedChild.id,
+          grandChildCategoryId: selectedGrandChild.id,
+        }),
+      });
+    }
     return items;
-  }, [selectedCategory, selectedSubcategory, selectedChild, topicsRoot]);
+  }, [selectedCategory, selectedSubcategory, selectedChild, selectedGrandChild, topicsRoot]);
 
   const parentHref =
     crumbs.length > 1 ? crumbs[crumbs.length - 2]!.href : topicsRoot;
 
-  // Leaf = Child Category, or Sub Category with no nested children.
+  // Leaf = Grandchild Category, or a Sub / Child Category with no nested children.
   const leafFolderId = useMemo(() => {
-    if (selectedChild) return selectedChild.id;
+    if (selectedGrandChild) return selectedGrandChild.id;
+    if (selectedChild) {
+      return childCount(selectedChild) === 0 ? selectedChild.id : null;
+    }
     if (selectedSubcategory && childCount(selectedSubcategory) === 0) {
       return selectedSubcategory.id;
     }
     return null;
-  }, [selectedChild, selectedSubcategory]);
+  }, [selectedGrandChild, selectedChild, selectedSubcategory]);
 
   useEffect(() => {
     if (tree.isLoading || tree.isError) return;
@@ -217,6 +260,22 @@ export function AllTopicsDirectory({
           subcategoryId: selectedSubcategory.id,
         }),
       );
+      return;
+    }
+    if (
+      grandChildCategoryId &&
+      selectedCategory &&
+      selectedSubcategory &&
+      selectedChild &&
+      !selectedGrandChild
+    ) {
+      router.replace(
+        explorerHref(topicsRoot, {
+          categoryId: selectedCategory.id,
+          subcategoryId: selectedSubcategory.id,
+          childCategoryId: selectedChild.id,
+        }),
+      );
     }
   }, [
     tree.isLoading,
@@ -224,9 +283,11 @@ export function AllTopicsDirectory({
     categoryId,
     subcategoryId,
     childCategoryId,
+    grandChildCategoryId,
     selectedCategory,
     selectedSubcategory,
     selectedChild,
+    selectedGrandChild,
     router,
     topicsRoot,
   ]);

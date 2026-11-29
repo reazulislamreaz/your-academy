@@ -85,6 +85,7 @@ export class TopicImportController {
       categoryId?: string;
       subcategoryId?: string;
       childCategoryId?: string | null;
+      grandChildCategoryId?: string | null;
     },
   ) {
     return createSuccessResponse(await this.imports.updateBatch(id, dto), newRequestId());
@@ -187,6 +188,7 @@ export class TopicImportController {
     @Body('categoryId') categoryId?: string,
     @Body('subcategoryId') subcategoryId?: string,
     @Body('childCategoryId') childCategoryId?: string,
+    @Body('grandChildCategoryId') grandChildCategoryId?: string,
     @Body('displayName') displayName?: string,
   ) {
     const data = await this.imports.upload({
@@ -194,6 +196,7 @@ export class TopicImportController {
       categoryId: categoryId ?? '',
       subcategoryId: subcategoryId ?? '',
       childCategoryId: childCategoryId || null,
+      grandChildCategoryId: grandChildCategoryId || null,
       displayName,
       uploadedById: user.userId,
     });

@@ -201,6 +201,13 @@ export function CategoryTaxonomyManager({
               siblings = (sub.children ?? []).map((c) => ({ id: c.id }));
               break;
             }
+            for (const child of sub.children ?? []) {
+              if ((child.children ?? []).some((c) => c.id === id)) {
+                siblings = (child.children ?? []).map((c) => ({ id: c.id }));
+                break;
+              }
+            }
+            if (siblings.length) break;
           }
           if (siblings.length) break;
         }
@@ -730,6 +737,7 @@ export function CategoryTaxonomyManager({
                                 reorder.mutate({ id: child.id, direction: 'down' })
                               }
                               onAddChild={() => openCreateChild(child.id)}
+                              onAddGrandChild={(childId) => openCreateChild(childId)}
                               onReorderChild={(id, direction) =>
                                 reorder.mutate({ id, direction })
                               }
@@ -865,6 +873,7 @@ function SubcategoryRow({
   onMoveUp,
   onMoveDown,
   onAddChild,
+  onAddGrandChild,
   onReorderChild,
   onEdit,
   onToggle,
@@ -880,6 +889,8 @@ function SubcategoryRow({
   onMoveUp?: () => void;
   onMoveDown?: () => void;
   onAddChild?: () => void;
+  /** Topic Base Level-4: add a Grandchild Category under a Child Category. */
+  onAddGrandChild?: (childId: string) => void;
   onReorderChild?: (id: string, direction: 'up' | 'down') => void;
   onEdit: (target: CategoryRecord) => void;
   onToggle: (target: CategoryRecord) => void;
@@ -997,80 +1008,185 @@ function SubcategoryRow({
 
       {allowChildCategories && grandchildren.length > 0 ? (
         <ul className="ml-2 space-y-1.5 border-l border-[var(--line)] pl-3">
-          {grandchildren.map((g, gIndex) => (
-            <li
-              key={g.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-[var(--bg-desk)] px-2.5 py-2"
-            >
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="truncate text-sm font-medium text-[var(--ink)]">{g.name}</p>
-                  <Badge variant={g.isActive ? 'success' : 'outline'}>
-                    {g.isActive ? 'Active' : 'Inactive'}
-                  </Badge>
-                  <Badge variant="outline">Child</Badge>
+          {grandchildren.map((g, gIndex) => {
+            const greatGrandchildren = g.children ?? [];
+            return (
+              <li key={g.id} className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-[var(--bg-desk)] px-2.5 py-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate text-sm font-medium text-[var(--ink)]">{g.name}</p>
+                      <Badge variant={g.isActive ? 'success' : 'outline'}>
+                        {g.isActive ? 'Active' : 'Inactive'}
+                      </Badge>
+                      <Badge variant="outline">Child</Badge>
+                    </div>
+                    <p className="text-xs text-[var(--muted)]">
+                      {g.questionCount} question{g.questionCount === 1 ? '' : 's'}
+                      {` · ${greatGrandchildren.length} grandchild categor${greatGrandchildren.length === 1 ? 'y' : 'ies'}`}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {allowReorder ? (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="cursor-pointer"
+                          disabled={reorderPending || gIndex <= 0}
+                          aria-label={`Move ${g.name} up`}
+                          onClick={() => onReorderChild?.(g.id, 'up')}
+                        >
+                          <ArrowUp className="size-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="cursor-pointer"
+                          disabled={reorderPending || gIndex >= grandchildren.length - 1}
+                          aria-label={`Move ${g.name} down`}
+                          onClick={() => onReorderChild?.(g.id, 'down')}
+                        >
+                          <ArrowDown className="size-3.5" />
+                        </Button>
+                      </>
+                    ) : null}
+                    {onAddGrandChild ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="cursor-pointer"
+                        aria-label={`Add grandchild category under ${g.name}`}
+                        onClick={() => onAddGrandChild(g.id)}
+                      >
+                        <Plus className="size-3.5" />
+                        Grandchild
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="cursor-pointer"
+                      aria-label={`Edit ${g.name}`}
+                      onClick={() => onEdit(toRecord(g, child.id))}
+                    >
+                      <Pencil className="size-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="cursor-pointer"
+                      aria-label={`${g.isActive ? 'Deactivate' : 'Activate'} ${g.name}`}
+                      onClick={() => onToggle(toRecord(g, child.id))}
+                    >
+                      <Power className="size-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="cursor-pointer text-[var(--danger)]"
+                      aria-label={`Delete ${g.name}`}
+                      onClick={() => onDelete(toRecord(g, child.id))}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  </div>
                 </div>
-                <p className="text-xs text-[var(--muted)]">
-                  {g.questionCount} question{g.questionCount === 1 ? '' : 's'}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {allowReorder ? (
-                  <>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="cursor-pointer"
-                      disabled={reorderPending || gIndex <= 0}
-                      aria-label={`Move ${g.name} up`}
-                      onClick={() => onReorderChild?.(g.id, 'up')}
-                    >
-                      <ArrowUp className="size-3.5" />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="cursor-pointer"
-                      disabled={reorderPending || gIndex >= grandchildren.length - 1}
-                      aria-label={`Move ${g.name} down`}
-                      onClick={() => onReorderChild?.(g.id, 'down')}
-                    >
-                      <ArrowDown className="size-3.5" />
-                    </Button>
-                  </>
+
+                {greatGrandchildren.length > 0 ? (
+                  <ul className="ml-2 space-y-1.5 border-l border-[var(--line)] pl-3">
+                    {greatGrandchildren.map((gg, ggIndex) => (
+                      <li
+                        key={gg.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-[var(--bg-desk)] px-2.5 py-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="truncate text-sm font-medium text-[var(--ink)]">
+                              {gg.name}
+                            </p>
+                            <Badge variant={gg.isActive ? 'success' : 'outline'}>
+                              {gg.isActive ? 'Active' : 'Inactive'}
+                            </Badge>
+                            <Badge variant="outline">Grandchild</Badge>
+                          </div>
+                          <p className="text-xs text-[var(--muted)]">
+                            {gg.questionCount} question{gg.questionCount === 1 ? '' : 's'}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {allowReorder ? (
+                            <>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="cursor-pointer"
+                                disabled={reorderPending || ggIndex <= 0}
+                                aria-label={`Move ${gg.name} up`}
+                                onClick={() => onReorderChild?.(gg.id, 'up')}
+                              >
+                                <ArrowUp className="size-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="cursor-pointer"
+                                disabled={
+                                  reorderPending || ggIndex >= greatGrandchildren.length - 1
+                                }
+                                aria-label={`Move ${gg.name} down`}
+                                onClick={() => onReorderChild?.(gg.id, 'down')}
+                              >
+                                <ArrowDown className="size-3.5" />
+                              </Button>
+                            </>
+                          ) : null}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="cursor-pointer"
+                            aria-label={`Edit ${gg.name}`}
+                            onClick={() => onEdit(toRecord(gg, g.id))}
+                          >
+                            <Pencil className="size-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="cursor-pointer"
+                            aria-label={`${gg.isActive ? 'Deactivate' : 'Activate'} ${gg.name}`}
+                            onClick={() => onToggle(toRecord(gg, g.id))}
+                          >
+                            <Power className="size-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="cursor-pointer text-[var(--danger)]"
+                            aria-label={`Delete ${gg.name}`}
+                            onClick={() => onDelete(toRecord(gg, g.id))}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 ) : null}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="cursor-pointer"
-                  onClick={() => onEdit(toRecord(g, child.id))}
-                >
-                  <Pencil className="size-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="cursor-pointer"
-                  onClick={() => onToggle(toRecord(g, child.id))}
-                >
-                  <Power className="size-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="cursor-pointer text-[var(--danger)]"
-                  onClick={() => onDelete(toRecord(g, child.id))}
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       ) : null}
     </li>

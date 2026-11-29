@@ -24,8 +24,8 @@ type CategoryFormDialogProps = {
   /** Show icon picker (Topic Base taxonomy). */
   allowIcon?: boolean;
   /**
-   * Topic Base: parent select lists Category + Sub Category so admins can
-   * create Level-3 Child Categories under a Sub Category.
+   * Topic Base: parent select lists Category + Sub Category + Child Category so admins can
+   * create Level-3 Child and Level-4 Grandchild Categories.
    */
   allowNestedParents?: boolean;
   onClose: () => void;
@@ -84,33 +84,48 @@ export function CategoryFormDialog({
   }, [open, initialId, mode, defaultParentId]);
 
   const isChild = mode === 'create-child' || (mode === 'edit' && Boolean(initial?.parentId));
-  const parentIsSubcategory = Boolean(
-    allowNestedParents &&
-      parentId &&
-      roots.some((r) => (r.children ?? []).some((c) => c.id === parentId)),
-  );
+  const isSubcategoryId = (id: string | null | undefined) =>
+    Boolean(id) && roots.some((r) => (r.children ?? []).some((c) => c.id === id));
+  // Topic Base Level-3 Child Category id (a grandchild of a root).
+  const isChildCategoryId = (id: string | null | undefined) =>
+    Boolean(id) &&
+    roots.some((r) =>
+      (r.children ?? []).some((sub) => (sub.children ?? []).some((c) => c.id === id)),
+    );
+  const parentIsSubcategory = Boolean(allowNestedParents && isSubcategoryId(parentId));
+  const parentIsChildCategory = Boolean(allowNestedParents && isChildCategoryId(parentId));
   const title =
     mode === 'edit'
       ? isChild
-        ? parentIsSubcategory ||
-          roots.some((r) => (r.children ?? []).some((c) => c.id === initial?.parentId))
-          ? 'Edit child category'
-          : 'Edit subcategory'
+        ? parentIsChildCategory || isChildCategoryId(initial?.parentId)
+          ? 'Edit grandchild category'
+          : parentIsSubcategory || isSubcategoryId(initial?.parentId)
+            ? 'Edit child category'
+            : 'Edit subcategory'
         : 'Edit category'
       : mode === 'create-child'
-        ? parentIsSubcategory
-          ? 'Add child category'
-          : 'Add subcategory'
+        ? parentIsChildCategory
+          ? 'Add grandchild category'
+          : parentIsSubcategory
+            ? 'Add child category'
+            : 'Add subcategory'
         : 'Create category';
 
   const parentOptions = allowNestedParents
     ? roots.flatMap((r) => [
         { id: r.id, label: r.name, inactive: !r.isActive },
-        ...(r.children ?? []).map((c) => ({
-          id: c.id,
-          label: `${r.name} · ${c.name}`,
-          inactive: !c.isActive,
-        })),
+        ...(r.children ?? []).flatMap((c) => [
+          {
+            id: c.id,
+            label: `${r.name} · ${c.name}`,
+            inactive: !c.isActive,
+          },
+          ...(c.children ?? []).map((g) => ({
+            id: g.id,
+            label: `${r.name} · ${c.name} · ${g.name}`,
+            inactive: !g.isActive,
+          })),
+        ]),
       ])
     : roots.map((r) => ({ id: r.id, label: r.name, inactive: !r.isActive }));
 
@@ -121,7 +136,7 @@ export function CategoryFormDialog({
       description={
         mode === 'create-child'
           ? allowNestedParents
-            ? 'Pick a Category (Level 2) or Sub Category (Level 3 Child Category).'
+            ? 'Pick a Category (Level 2), Sub Category (Level 3 Child Category), or Child Category (Level 4 Grandchild Category).'
             : 'Subcategories belong to one parent category.'
           : mode === 'create-root'
             ? 'Categories group questions and collections.'
@@ -169,9 +184,11 @@ export function CategoryFormDialog({
       <Field>
         <Label htmlFor="cat-name">
           {isChild
-            ? parentIsSubcategory
-              ? 'Child category name'
-              : 'Subcategory name'
+            ? parentIsChildCategory
+              ? 'Grandchild category name'
+              : parentIsSubcategory
+                ? 'Child category name'
+                : 'Subcategory name'
             : 'Category name'}
         </Label>
         <Input

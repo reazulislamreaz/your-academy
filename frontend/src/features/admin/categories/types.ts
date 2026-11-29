@@ -14,7 +14,7 @@ export type AdminCategoryChild = {
   practiceSetCount: number;
   documentCount: number;
   childCategoryCount?: number;
-  /** Topic Base Level-3 nodes (Child Category). */
+  /** Topic Base Level-3 nodes (Child Category); their own `children` are Level-4 Grandchild Categories. */
   children?: AdminCategoryChild[];
   createdAt?: string;
   updatedAt?: string;

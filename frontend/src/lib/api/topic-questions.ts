@@ -31,12 +31,18 @@ export type TopicSubcategoryDetail = {
   slug: string;
   description?: string | null;
   iconKey?: string | null;
-  level?: 'category' | 'subcategory' | 'child';
+  level?: 'category' | 'subcategory' | 'child' | 'grandchild';
   questionCount: number;
   folderCount?: number;
   category: { id: string; name: string; slug: string; iconKey?: string | null };
   subcategory?: { id: string; name: string; slug: string; iconKey?: string | null } | null;
   childCategory?: { id: string; name: string; slug: string; iconKey?: string | null } | null;
+  grandChildCategory?: {
+    id: string;
+    name: string;
+    slug: string;
+    iconKey?: string | null;
+  } | null;
 };
 
 export type TopicQuestionCard = PublicQuestionCard & {
@@ -53,6 +59,7 @@ export type TopicSetSummary = {
   category: { id: string; name: string };
   subcategory: { id: string; name: string };
   childCategory: { id: string; name: string } | null;
+  grandChildCategory?: { id: string; name: string } | null;
 };
 
 export type TopicSetDetail = TopicSetSummary & {
@@ -64,9 +71,16 @@ export type TopicSetDetail = TopicSetSummary & {
     slug?: string;
     iconKey?: string | null;
   } | null;
+  grandChildCategory?: {
+    id: string;
+    name: string;
+    slug?: string;
+    iconKey?: string | null;
+  } | null;
   categoryId: string;
   subcategoryId: string;
   childCategoryId: string | null;
+  grandChildCategoryId?: string | null;
 };
 
 export type TopicUploadBatchSummary = {
@@ -78,6 +92,7 @@ export type TopicUploadBatchSummary = {
   category: { id: string; name: string };
   subcategory: { id: string; name: string; iconKey?: string | null };
   childCategory?: { id: string; name: string; iconKey?: string | null } | null;
+  grandChildCategory?: { id: string; name: string; iconKey?: string | null } | null;
   totalRows: number;
   importedCount: number;
   questionCount?: number;
@@ -118,7 +133,7 @@ export function listTopicQuestions(
   );
 }
 
-/** Title-first collections for a leaf Sub/Child Topic folder. */
+/** Title-first collections for a leaf Sub/Child/Grandchild Topic folder. */
 export function listTopicSets(
   folderId: string,
   params: { cursor?: string; limit?: number } = {},
@@ -174,6 +189,7 @@ export async function uploadTopicQuestions(input: {
   categoryId: string;
   subcategoryId: string;
   childCategoryId?: string | null;
+  grandChildCategoryId?: string | null;
   displayName?: string;
 }) {
   const form = new FormData();
@@ -181,6 +197,9 @@ export async function uploadTopicQuestions(input: {
   form.append('categoryId', input.categoryId);
   form.append('subcategoryId', input.subcategoryId);
   if (input.childCategoryId) form.append('childCategoryId', input.childCategoryId);
+  if (input.childCategoryId && input.grandChildCategoryId) {
+    form.append('grandChildCategoryId', input.grandChildCategoryId);
+  }
   if (input.displayName?.trim()) form.append('displayName', input.displayName.trim());
   const res = await apiUploadForm<TopicUploadBatchSummary>(
     '/admin/topic-question-imports/upload',

@@ -16,7 +16,7 @@ function TopicsContent() {
       <PageHeader
         eyebrow="Learning"
         title="Topic-Based Questions"
-        description="Explore Topic Base folders (Category → Sub → Child) and open uploaded collections."
+        description="Explore Topic Base folders (Category → Sub → Child → Grandchild) and open uploaded collections."
       />
       <AllTopicsDirectory
         embedded

@@ -124,10 +124,11 @@ Status values: `CONFIRMED` | `PROPOSED` | `NEEDS APPROVAL`
 | Field | Value |
 |-------|-------|
 | Question | Should Topic Base Question Analysis be a dedicated bank (taxonomy + Excel upload + public topic pages), separate from Preli/Written, without changing the marketing navbar? |
-| Decision | **Yes.** Add `CategoryScope.TOPIC` + optional `Category.iconKey`. Topic Base is **fully separate** from Preli/Written. Admin Taxonomy **Topics** tab supports **3-level** tree (Category → Sub → Child) + upload cascade IDs. Homepage **Topic Base** strip shows **Top 4 root Categories** + **Others** → `/topic-categories` folder explorer. Leaf Sub/Child folders show **title-first** Topic collections (upload batches); clicking a title opens `/topic-base/sets/:id` with that set’s questions (Preli/Written pattern). No question dump on Category or intermediate Sub folders. Marketing navbar unchanged. |
-| Impact | Migrations `20261121120000_topic_base_question_analysis`, `20261121140000_topic_three_level_hierarchy`; TopicImportModule; public topic APIs; admin upload/taxonomy UI; homepage topics wiring |
-| Status | **CONFIRMED** (product request 2026-11-21; 3-level hierarchy 2026-11-21) |
+| Decision | **Yes.** Add `CategoryScope.TOPIC` + optional `Category.iconKey`. Topic Base is **fully separate** from Preli/Written. Admin Taxonomy **Topics** tab supports a **4-level** tree (Category → Sub → Child → Grandchild) + upload cascade IDs (Child and Grandchild optional; a Grandchild requires its Child). Homepage **Topic Base** strip shows **Top 4 root Categories** + **Others** → `/topic-categories` folder explorer. Leaf Sub/Child/Grandchild folders show **title-first** Topic collections (upload batches); clicking a title opens `/topic-base/sets/:id` with that set’s questions (Preli/Written pattern). No question dump on Category or intermediate Sub / Child folders. Marketing navbar unchanged. |
+| Impact | Migrations `20261121120000_topic_base_question_analysis`, `20261121140000_topic_three_level_hierarchy`, `20261130100000_topic_grand_child_category`; TopicImportModule; public topic APIs; admin upload/taxonomy UI; homepage topics wiring |
+| Status | **CONFIRMED** (product request 2026-11-21; 3-level hierarchy 2026-11-21; 4-level hierarchy 2026-11-30) |
 | Amended | **DEC-051 (2026-11-23):** Topic question keys are omitted on public routes unless the viewer is entitled. |
+| Amended | **2026-11-30:** Topic Base depth raised from 3 to **4** levels — optional Level-4 Grandchild Category (`grand_child_category_id` on `topic_questions` / `topic_upload_batches`). Imports validate the full chain L4 → L3 → L2 → L1 (all active, scope `TOPIC`). Existing L3-only data is unchanged. |
 
 ### DEC-034 — Excel serial, sheet preamble/sections, multi-placement, year filter
 
@@ -172,10 +173,10 @@ Status values: `CONFIRMED` | `PROPOSED` | `NEEDS APPROVAL`
 | Field | Value |
 |-------|-------|
 | Question | Only two levels? |
-| Current assumption | **Preli / Written:** exactly two levels (root + child). **Topic Base (DEC-042):** up to **three** levels — Category → Sub Category → Child Category — enforced in `CategoriesService` (`maxDepthForScope`). |
+| Current assumption | **Preli / Written:** exactly two levels (root + child). **Topic Base (DEC-042):** up to **four** levels — Category → Sub Category → Child Category → Grandchild Category — enforced in `CategoriesService` (`maxDepthForScope`). |
 | Recommended option | Enforce in service (scope-aware) |
 | Impact | CategoriesModule, TopicImportModule, public Topic Base pages |
-| Status | **CONFIRMED** for Topic Base depth-3 (product request 2026-11-21); Preli/Written remain depth-2 |
+| Status | **CONFIRMED** for Topic Base depth-4 (depth-3 2026-11-21, raised to depth-4 2026-11-30); Preli/Written remain depth-2 |
 
 ### DEC-008 — Previous/next ordering
 

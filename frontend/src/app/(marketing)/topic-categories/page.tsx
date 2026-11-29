@@ -8,7 +8,7 @@ import { getPublicHomepage } from '@/lib/api/homepage';
 export const metadata: Metadata = {
   title: 'All Topics — Topic Base Question Analysis',
   description:
-    'Browse Topic Base folders (Category → Sub Category → Child Category) and open question collections.',
+    'Browse Topic Base folders (Category → Sub Category → Child Category → Grandchild Category) and open question collections.',
 };
 
 export const revalidate = 30;

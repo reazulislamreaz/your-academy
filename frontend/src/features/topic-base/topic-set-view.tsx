@@ -24,12 +24,14 @@ function explorerHref(
     categoryId?: string | null;
     subcategoryId?: string | null;
     childCategoryId?: string | null;
+    grandChildCategoryId?: string | null;
   },
 ): string {
   const sp = new URLSearchParams();
   if (opts?.categoryId) sp.set('categoryId', opts.categoryId);
   if (opts?.subcategoryId) sp.set('subcategoryId', opts.subcategoryId);
   if (opts?.childCategoryId) sp.set('childCategoryId', opts.childCategoryId);
+  if (opts?.grandChildCategoryId) sp.set('grandChildCategoryId', opts.grandChildCategoryId);
   const q = sp.toString();
   return q ? `${root}?${q}` : root;
 }
@@ -72,11 +74,17 @@ export function TopicSetView({ batchId, className, topicsBasePath = '/topic-cate
         categoryId: setQry.data.categoryId,
         subcategoryId: setQry.data.subcategoryId,
         childCategoryId: setQry.data.childCategoryId,
+        grandChildCategoryId: setQry.data.grandChildCategoryId,
       })
     : topicsRoot;
 
   const pathLabel = setQry.data
-    ? [setQry.data.category.name, setQry.data.subcategory.name, setQry.data.childCategory?.name]
+    ? [
+        setQry.data.category.name,
+        setQry.data.subcategory.name,
+        setQry.data.childCategory?.name,
+        setQry.data.grandChildCategory?.name,
+      ]
         .filter(Boolean)
         .join(' / ')
     : '';

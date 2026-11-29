@@ -88,6 +88,112 @@ describe('CategoriesService', () => {
     });
   });
 
+  it('allows Topic Base grandchild category under a child category (depth 4)', async () => {
+    prisma.category.findUnique.mockReset();
+    prisma.category.findUnique
+      .mockResolvedValueOnce({
+        id: 'child',
+        parentId: 'sub',
+        name: 'Charyapada',
+        scope: CategoryScope.TOPIC,
+      })
+      .mockResolvedValueOnce({ parentId: 'sub' })
+      .mockResolvedValueOnce({ parentId: 'root' })
+      .mockResolvedValueOnce({ parentId: null })
+      .mockResolvedValue(null);
+    prisma.category.findMany.mockResolvedValue([]);
+    prisma.category.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: 'grandchild',
+      ...data,
+    }));
+
+    const created = await service.create({ name: 'Poets', parentId: 'child' });
+    expect(created).toMatchObject({
+      name: 'Poets',
+      parentId: 'child',
+      scope: CategoryScope.TOPIC,
+    });
+  });
+
+  it('rejects a fifth Topic Base level under a grandchild category', async () => {
+    prisma.category.findUnique.mockReset();
+    prisma.category.findUnique
+      .mockResolvedValueOnce({
+        id: 'grandchild',
+        parentId: 'child',
+        name: 'Poets',
+        scope: CategoryScope.TOPIC,
+      })
+      .mockResolvedValueOnce({ parentId: 'child' })
+      .mockResolvedValueOnce({ parentId: 'sub' })
+      .mockResolvedValueOnce({ parentId: 'root' })
+      .mockResolvedValueOnce({ parentId: null });
+    prisma.category.findMany.mockResolvedValue([]);
+
+    const err = await service
+      .create({ name: 'Too deep', parentId: 'grandchild' })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect(JSON.stringify((err as BadRequestException).getResponse())).toContain(
+      'Topic Base allows at most four levels',
+    );
+    expect(prisma.category.create).not.toHaveBeenCalled();
+  });
+
+  it('still caps Preliminary at two levels while Topic allows four', async () => {
+    prisma.category.findUnique.mockReset();
+    prisma.category.findUnique
+      .mockResolvedValueOnce({
+        id: 'sub',
+        parentId: 'root',
+        name: 'Grammar',
+        scope: CategoryScope.PRELIMINARY,
+      })
+      .mockResolvedValueOnce({ parentId: 'root' })
+      .mockResolvedValueOnce({ parentId: null });
+    prisma.category.findMany.mockResolvedValue([]);
+
+    const err = await service.create({ name: 'Deep', parentId: 'sub' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect(JSON.stringify((err as BadRequestException).getResponse())).toContain(
+      'Only two category levels are allowed',
+    );
+  });
+
+  it('rejects moving a Topic sub category with grandchildren under another sub category', async () => {
+    prisma.category.findUnique.mockReset();
+    prisma.category.findMany.mockReset();
+    prisma.category.findUnique
+      // existing node: L2 "subA" (has L3 + L4 below it)
+      .mockResolvedValueOnce({
+        id: 'subA',
+        parentId: 'root',
+        name: 'Sub A',
+        scope: CategoryScope.TOPIC,
+      })
+      // new parent: L2 "subB"
+      .mockResolvedValueOnce({
+        id: 'subB',
+        parentId: 'root',
+        name: 'Sub B',
+        scope: CategoryScope.TOPIC,
+      })
+      // depthOf(subB): subB → root → null
+      .mockResolvedValueOnce({ parentId: 'root' })
+      .mockResolvedValueOnce({ parentId: null });
+    // levelsBelow(subA): one L3, one L4, then nothing
+    prisma.category.findMany
+      .mockResolvedValueOnce([{ id: 'childA' }])
+      .mockResolvedValueOnce([{ id: 'grandA' }])
+      .mockResolvedValueOnce([]);
+
+    // subB is depth 2 → subA becomes 3, its L3 → 4, its L4 → 5 (over the cap).
+    await expect(service.update('subA', { parentId: 'subB' })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(prisma.category.update).not.toHaveBeenCalled();
+  });
+
   it('rejects scope mismatch and inherits parent Written scope', async () => {
     prisma.category.findUnique.mockResolvedValue({
       id: 'root',

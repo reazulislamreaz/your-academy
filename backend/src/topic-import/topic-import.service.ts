@@ -26,6 +26,7 @@ export class TopicImportService {
     category: { select: { id: true, name: true } },
     subcategory: { select: { id: true, name: true, iconKey: true } },
     childCategory: { select: { id: true, name: true, iconKey: true } },
+    grandChildCategory: { select: { id: true, name: true, iconKey: true } },
     uploadedBy: { select: { id: true, name: true } },
     _count: { select: { questions: true } },
   } as const;
@@ -42,6 +43,7 @@ export class TopicImportService {
     category: { id: string; name: string };
     subcategory: { id: string; name: string; iconKey: string | null };
     childCategory: { id: string; name: string; iconKey: string | null } | null;
+    grandChildCategory: { id: string; name: string; iconKey: string | null } | null;
     uploadedBy: { id: string; name: string };
     _count: { questions: number };
   }) {
@@ -54,6 +56,7 @@ export class TopicImportService {
       category: batch.category,
       subcategory: batch.subcategory,
       childCategory: batch.childCategory,
+      grandChildCategory: batch.grandChildCategory,
       totalRows: batch.totalRows,
       importedCount: batch.importedCount,
       questionCount: batch._count.questions,
@@ -119,6 +122,7 @@ export class TopicImportService {
     categoryId: string;
     subcategoryId: string;
     childCategoryId?: string | null;
+    grandChildCategoryId?: string | null;
     displayName?: string;
     uploadedById: string;
   }) {
@@ -138,63 +142,13 @@ export class TopicImportService {
       );
     }
 
-    const category = await this.prisma.category.findFirst({
-      where: {
-        id: input.categoryId,
-        scope: CategoryScope.TOPIC,
-        parentId: null,
-        isActive: true,
-      },
-    });
-    if (!category) {
-      throw new BadRequestException(
-        createErrorResponse(
-          'INVALID_CATEGORY',
-          'Select an active Topic Base category',
-          newRequestId(),
-        ),
-      );
-    }
-    const subcategory = await this.prisma.category.findFirst({
-      where: {
-        id: input.subcategoryId,
-        scope: CategoryScope.TOPIC,
-        parentId: category.id,
-        isActive: true,
-      },
-    });
-    if (!subcategory) {
-      throw new BadRequestException(
-        createErrorResponse(
-          'INVALID_SUBCATEGORY',
-          'Select an active Sub Category under the chosen Topic category',
-          newRequestId(),
-        ),
-      );
-    }
-
-    let childCategoryId: string | null = null;
-    const requestedChild = input.childCategoryId?.trim() || null;
-    if (requestedChild) {
-      const child = await this.prisma.category.findFirst({
-        where: {
-          id: requestedChild,
-          scope: CategoryScope.TOPIC,
-          parentId: subcategory.id,
-          isActive: true,
-        },
+    const { category, subcategory, childCategoryId, grandChildCategoryId } =
+      await this.resolveTopicTaxonomy({
+        categoryId: input.categoryId,
+        subcategoryId: input.subcategoryId,
+        childCategoryId: input.childCategoryId,
+        grandChildCategoryId: input.grandChildCategoryId,
       });
-      if (!child) {
-        throw new BadRequestException(
-          createErrorResponse(
-            'INVALID_CHILD_CATEGORY',
-            'Select an active Child Category under the chosen Sub Category',
-            newRequestId(),
-          ),
-        );
-      }
-      childCategoryId = child.id;
-    }
 
     const parsed = await parseTopicWorkbook(input.file.buffer);
     const fileSha256 = createHash('sha256').update(input.file.buffer).digest('hex');
@@ -214,6 +168,7 @@ export class TopicImportService {
           categoryId: category.id,
           subcategoryId: subcategory.id,
           childCategoryId,
+          grandChildCategoryId,
           status: 'COMPLETED',
           totalRows: parsed.rows.length,
           importedCount: parsed.rows.length,
@@ -224,6 +179,7 @@ export class TopicImportService {
               categoryId: category.id,
               subcategoryId: subcategory.id,
               childCategoryId,
+              grandChildCategoryId,
               sourceSerial: row.sourceSerial,
               questionText: row.questionText,
               examLabel: row.examLabel,
@@ -265,6 +221,7 @@ export class TopicImportService {
       categoryId: batch.categoryId,
       subcategoryId: batch.subcategoryId,
       childCategoryId: batch.childCategoryId,
+      grandChildCategoryId: batch.grandChildCategoryId,
       importedAt: batch.importedAt,
       fileSha256: batch.fileSha256,
     };
@@ -274,6 +231,7 @@ export class TopicImportService {
     categoryId: string;
     subcategoryId: string;
     childCategoryId?: string | null;
+    grandChildCategoryId?: string | null;
   }) {
     const category = await this.prisma.category.findFirst({
       where: {
@@ -333,7 +291,33 @@ export class TopicImportService {
       childCategoryId = child.id;
     }
 
-    return { category, subcategory, childCategoryId };
+    let grandChildCategoryId: string | null = null;
+    const requestedGrandChild = input.grandChildCategoryId?.trim() || null;
+    if (requestedGrandChild) {
+      // L4 only hangs off a chosen L3 — the full chain L4 → L3 → L2 → L1 must line up.
+      const grandChild = childCategoryId
+        ? await this.prisma.category.findFirst({
+            where: {
+              id: requestedGrandChild,
+              scope: CategoryScope.TOPIC,
+              parentId: childCategoryId,
+              isActive: true,
+            },
+          })
+        : null;
+      if (!grandChild) {
+        throw new BadRequestException(
+          createErrorResponse(
+            'INVALID_GRANDCHILD_CATEGORY',
+            'Select an active Grandchild Category under the chosen Child Category',
+            newRequestId(),
+          ),
+        );
+      }
+      grandChildCategoryId = grandChild.id;
+    }
+
+    return { category, subcategory, childCategoryId, grandChildCategoryId };
   }
 
   private resolveCorrectFields(input: {
@@ -406,6 +390,7 @@ export class TopicImportService {
       categoryId?: string;
       subcategoryId?: string;
       childCategoryId?: string | null;
+      grandChildCategoryId?: string | null;
     },
   ) {
     const existing = await this.prisma.topicUploadBatch.findUnique({ where: { id } });
@@ -419,17 +404,26 @@ export class TopicImportService {
     const nextSubcategoryId = dto.subcategoryId ?? existing.subcategoryId;
     const nextChildCategoryId =
       dto.childCategoryId !== undefined ? dto.childCategoryId : existing.childCategoryId;
+    // A new / cleared L3 drops the old L4 unless the caller sends one explicitly.
+    const nextGrandChildCategoryId =
+      dto.grandChildCategoryId !== undefined
+        ? dto.grandChildCategoryId
+        : nextChildCategoryId === existing.childCategoryId
+          ? existing.grandChildCategoryId
+          : null;
 
     const taxonomyChanging =
       nextCategoryId !== existing.categoryId ||
       nextSubcategoryId !== existing.subcategoryId ||
-      nextChildCategoryId !== existing.childCategoryId;
+      nextChildCategoryId !== existing.childCategoryId ||
+      nextGrandChildCategoryId !== existing.grandChildCategoryId;
 
     const taxonomy = taxonomyChanging
       ? await this.resolveTopicTaxonomy({
           categoryId: nextCategoryId,
           subcategoryId: nextSubcategoryId,
           childCategoryId: nextChildCategoryId,
+          grandChildCategoryId: nextGrandChildCategoryId,
         })
       : null;
 
@@ -445,6 +439,7 @@ export class TopicImportService {
                 categoryId: taxonomy.category.id,
                 subcategoryId: taxonomy.subcategory.id,
                 childCategoryId: taxonomy.childCategoryId,
+                grandChildCategoryId: taxonomy.grandChildCategoryId,
               }
             : {}),
         },
@@ -457,6 +452,7 @@ export class TopicImportService {
             categoryId: taxonomy.category.id,
             subcategoryId: taxonomy.subcategory.id,
             childCategoryId: taxonomy.childCategoryId,
+            grandChildCategoryId: taxonomy.grandChildCategoryId,
           },
         });
       }
@@ -621,6 +617,7 @@ export class TopicImportService {
           categoryId: batch.categoryId,
           subcategoryId: batch.subcategoryId,
           childCategoryId: batch.childCategoryId,
+          grandChildCategoryId: batch.grandChildCategoryId,
           sourceSerial: dto.sourceSerial?.trim().slice(0, 32) || null,
           questionText: dto.questionText?.trim() || 'Untitled question',
           examLabel: dto.examLabel?.trim().slice(0, 240) || null,

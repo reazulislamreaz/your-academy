@@ -58,6 +58,7 @@ export default function NewTopicQuestionImportPage() {
   const [categoryId, setCategoryId] = useState('');
   const [subcategoryId, setSubcategoryId] = useState('');
   const [childCategoryId, setChildCategoryId] = useState('');
+  const [grandChildCategoryId, setGrandChildCategoryId] = useState('');
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,6 +83,12 @@ export default function NewTopicQuestionImportPage() {
     [childOptions, childCategoryId],
   );
 
+  const grandChildOptions = selectedChild?.children ?? [];
+  const selectedGrandChild = useMemo(
+    () => grandChildOptions.find((c) => c.id === grandChildCategoryId),
+    [grandChildOptions, grandChildCategoryId],
+  );
+
   const upload = useMutation({
     mutationFn: async () => {
       if (!file) throw new ApiError('FILE_REQUIRED', 'Choose a file first', 400);
@@ -97,12 +104,20 @@ export default function NewTopicQuestionImportPage() {
           400,
         );
       }
+      if (grandChildOptions.length > 0 && !grandChildCategoryId) {
+        throw new ApiError(
+          'GRANDCHILD_CATEGORY_REQUIRED',
+          'Select a Grandchild Category under this Child Category',
+          400,
+        );
+      }
       setProgress(20);
       const result = await uploadTopicQuestions({
         file,
         categoryId,
         subcategoryId,
         childCategoryId: childCategoryId || null,
+        grandChildCategoryId: grandChildCategoryId || null,
         displayName: displayName.trim(),
       });
       setProgress(100);
@@ -132,7 +147,8 @@ export default function NewTopicQuestionImportPage() {
     displayName.trim() &&
       categoryId &&
       subcategoryId &&
-      (childOptions.length === 0 || childCategoryId),
+      (childOptions.length === 0 || childCategoryId) &&
+      (grandChildOptions.length === 0 || grandChildCategoryId),
   );
 
   return (
@@ -258,8 +274,8 @@ export default function NewTopicQuestionImportPage() {
           <div>
             <h2 className="font-display text-lg font-bold">Configure collection</h2>
             <p className="text-sm leading-relaxed text-[var(--muted-strong)]">
-              Cascading Topic Base hierarchy: Category → Sub Category → Child Category (optional when
-              the Sub Category has no children yet).
+              Cascading Topic Base hierarchy: Category → Sub Category → Child Category → Grandchild
+              Category (Child / Grandchild are optional when the level above has no children yet).
             </p>
           </div>
 
@@ -286,6 +302,7 @@ export default function NewTopicQuestionImportPage() {
                     setCategoryId(e.target.value);
                     setSubcategoryId('');
                     setChildCategoryId('');
+                    setGrandChildCategoryId('');
                   }}
                   required
                 >
@@ -306,6 +323,7 @@ export default function NewTopicQuestionImportPage() {
                     setCategoryId(created.id);
                     setSubcategoryId('');
                     setChildCategoryId('');
+                    setGrandChildCategoryId('');
                   }}
                 />
               </div>
@@ -321,6 +339,7 @@ export default function NewTopicQuestionImportPage() {
                   onCreated={(created) => {
                     setSubcategoryId(created.id);
                     setChildCategoryId('');
+                    setGrandChildCategoryId('');
                   }}
                 />
               </div>
@@ -339,6 +358,7 @@ export default function NewTopicQuestionImportPage() {
                   onChange={(e) => {
                     setSubcategoryId(e.target.value);
                     setChildCategoryId('');
+                    setGrandChildCategoryId('');
                   }}
                   required
                 >
@@ -359,7 +379,10 @@ export default function NewTopicQuestionImportPage() {
                   scope="TOPIC"
                   parentId={selectedSubcategory?.id ?? null}
                   parentName={selectedSubcategory?.name}
-                  onCreated={(created) => setChildCategoryId(created.id)}
+                  onCreated={(created) => {
+                    setChildCategoryId(created.id);
+                    setGrandChildCategoryId('');
+                  }}
                 />
               </div>
               {!selectedSubcategory ? (
@@ -374,7 +397,10 @@ export default function NewTopicQuestionImportPage() {
                 <Select
                   id="child-category"
                   value={childCategoryId}
-                  onChange={(e) => setChildCategoryId(e.target.value)}
+                  onChange={(e) => {
+                    setChildCategoryId(e.target.value);
+                    setGrandChildCategoryId('');
+                  }}
                   required
                 >
                   <option value="">Select Child Category…</option>
@@ -386,6 +412,40 @@ export default function NewTopicQuestionImportPage() {
                 </Select>
               )}
             </Field>
+
+            {selectedChild ? (
+              <Field>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <Label htmlFor="grandchild-category">4 · Grandchild Category</Label>
+                  <QuickCreateSubcategoryButton
+                    scope="TOPIC"
+                    parentId={selectedChild.id}
+                    parentName={selectedChild.name}
+                    onCreated={(created) => setGrandChildCategoryId(created.id)}
+                  />
+                </div>
+                {grandChildOptions.length === 0 ? (
+                  <p className="rounded-[12px] border border-dashed border-[var(--line)] bg-[var(--bg-desk)] px-4 py-6 text-sm text-[var(--muted-strong)]">
+                    No Grandchild Categories yet — upload can proceed without one, or create one
+                    with +.
+                  </p>
+                ) : (
+                  <Select
+                    id="grandchild-category"
+                    value={grandChildCategoryId}
+                    onChange={(e) => setGrandChildCategoryId(e.target.value)}
+                    required
+                  >
+                    <option value="">Select Grandchild Category…</option>
+                    {grandChildOptions.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap justify-between gap-2">
@@ -437,10 +497,17 @@ export default function NewTopicQuestionImportPage() {
               <p className="text-xs font-semibold text-[var(--muted-strong)]">Sub Category</p>
               <p className="text-sm text-[var(--ink-soft)]">{selectedSubcategory?.name ?? '—'}</p>
             </div>
-            <div className="sm:col-span-2">
+            <div>
               <p className="text-xs font-semibold text-[var(--muted-strong)]">Child Category</p>
               <p className="text-sm text-[var(--ink-soft)]">
                 {selectedChild?.name ?? (childOptions.length === 0 ? 'None (optional)' : '—')}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-[var(--muted-strong)]">Grandchild Category</p>
+              <p className="text-sm text-[var(--ink-soft)]">
+                {selectedGrandChild?.name ??
+                  (grandChildOptions.length === 0 ? 'None (optional)' : '—')}
               </p>
             </div>
           </div>
@@ -473,6 +540,7 @@ export default function NewTopicQuestionImportPage() {
                 !categoryId ||
                 !subcategoryId ||
                 (childOptions.length > 0 && !childCategoryId) ||
+                (grandChildOptions.length > 0 && !grandChildCategoryId) ||
                 upload.isPending
               }
               onClick={() => {

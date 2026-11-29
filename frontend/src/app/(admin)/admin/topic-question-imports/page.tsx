@@ -419,6 +419,9 @@ export default function TopicQuestionImportsHubPage() {
                           <p className="text-xs text-[var(--muted-strong)]">
                             {item.subcategory.name}
                             {item.childCategory?.name ? ` · ${item.childCategory.name}` : ''}
+                            {item.grandChildCategory?.name
+                              ? ` · ${item.grandChildCategory.name}`
+                              : ''}
                           </p>
                         </AdminTd>
                         <AdminTd className="align-top tabular-nums text-[var(--ink-soft)]">

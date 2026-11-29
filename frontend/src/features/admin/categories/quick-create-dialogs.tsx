@@ -65,6 +65,24 @@ function upsertChildCategory(
         }),
       };
     }
+    // Level-4 Grandchild Category under a Child Category.
+    if ((root.children ?? []).some((sub) => (sub.children ?? []).some((c) => c.id === parentId))) {
+      return {
+        ...root,
+        children: root.children.map((sub) => ({
+          ...sub,
+          children: (sub.children ?? []).map((child) => {
+            if (child.id !== parentId) return child;
+            const existing = child.children ?? [];
+            if (existing.some((c) => c.id === created.id)) return child;
+            return {
+              ...child,
+              children: [...existing, leaf].sort((a, b) => a.name.localeCompare(b.name, 'bn')),
+            };
+          }),
+        })),
+      };
+    }
     return root;
   });
 }
