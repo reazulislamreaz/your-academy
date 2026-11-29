@@ -464,7 +464,8 @@ export default function PrivacyPolicyPage() {
             </List>
             <p>
               Our website footer links to our social media profiles. Those platforms run under their
-              own privacy policies. We do not embed their tracking scripts on our pages.
+              own privacy policies. Apart from the Meta Pixel described above, we do not embed their
+              tracking scripts on our pages.
             </p>
           </Section>
 
